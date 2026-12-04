@@ -1,0 +1,226 @@
+import { useMemo, useRef, useState } from "react";
+import { IconTrash } from "./icons.jsx";
+import { cardPrice, detectLanguageFromName, formatEuro, isValidHttpUrl, sumCardPrices } from "../utils/cards.js";
+import { computeCoveredCells, parseSlotInfo, swapSlots } from "../utils/slots.js";
+
+/**
+ * Renders one binder page and handles card drops, swaps, spans and pockets.
+ * `libraryById` is a Map so lookups stay O(1) even for large collections.
+ */
+export default function PagePanel({
+  binder,
+  page,
+  libraryById,
+  onUpdateSlots,
+  onUpdateSlotsBatch,
+  onDeletePage,
+  onDragStart,
+  showDelete,
+  onPocketClick,
+  onPocketDoubleClick,
+  pricingActive,
+}) {
+  const [dragOver, setDragOver] = useState(null);
+  const isDraggingRef = useRef(false);
+  const total = binder.rows * binder.cols;
+
+  const covered = useMemo(
+    () => computeCoveredCells(total, page.slots, binder.cols, binder.rows),
+    [total, page.slots, binder.cols, binder.rows]
+  );
+
+  const pageValue = useMemo(() => {
+    const cards = Object.values(page.slots)
+      .map((value) => libraryById.get(parseSlotInfo(value)?.cardId))
+      .filter(Boolean);
+    return sumCardPrices(cards);
+  }, [page.slots, libraryById]);
+
+  function handleDrop(event, slotIndex) {
+    event.preventDefault();
+    setDragOver(null);
+    let data;
+    try {
+      data = JSON.parse(event.dataTransfer.getData("text/plain"));
+    } catch (error) {
+      console.error("Invalid drag payload:", error);
+      return;
+    }
+
+    if (data.from === "library") {
+      onUpdateSlots(page.id, (previous) => ({ ...previous, [slotIndex]: data.cardId }));
+      return;
+    }
+    if (data.from !== "pocket") return;
+
+    const sourcePageId = data.pageId;
+    const sourceSlotIndex = String(data.slotIdx);
+    if (sourcePageId === page.id) {
+      onUpdateSlots(page.id, (previous) =>
+        swapSlots(previous, previous, sourceSlotIndex, String(slotIndex), binder.cols, binder.rows).sourceSlots
+      );
+      return;
+    }
+
+    onUpdateSlotsBatch((binders) => {
+      const currentBinder = binders.find((item) => item.id === binder.id);
+      if (!currentBinder) return [];
+      const sourcePage = currentBinder.pages.find((item) => item.id === sourcePageId);
+      const targetPage = currentBinder.pages.find((item) => item.id === page.id);
+      if (!sourcePage || !targetPage) return [];
+      const swapped = swapSlots(
+        sourcePage.slots,
+        targetPage.slots,
+        sourceSlotIndex,
+        String(slotIndex),
+        binder.cols,
+        binder.rows
+      );
+      return [
+        { pageId: sourcePage.id, slots: swapped.sourceSlots },
+        { pageId: targetPage.id, slots: swapped.targetSlots },
+      ];
+    });
+  }
+
+  function removeCard(slotIndex) {
+    onUpdateSlots(page.id, (previous) => {
+      const next = { ...previous };
+      delete next[slotIndex];
+      return next;
+    });
+  }
+
+  return (
+    <div className="page-panel">
+      <div className="page-top-bar">
+        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+          <span className="page-label">Pagina {page.pageNumber}</span>
+          {pricingActive && (
+            <span
+              style={{
+                background: "rgba(59, 130, 246, 0.15)",
+                border: "1px solid rgba(59, 130, 246, 0.3)",
+                color: "var(--accent-light, #60a5fa)",
+                fontSize: "9px",
+                fontWeight: "600",
+                padding: "2px 6px",
+                borderRadius: "12px",
+                letterSpacing: "0.5px",
+              }}
+            >
+              Valore: {formatEuro(pageValue)}
+            </span>
+          )}
+        </div>
+        {showDelete && (
+          <button
+            className="btn btn-sm"
+            style={{ fontSize: 10, padding: "3px 8px" }}
+            onClick={() => onDeletePage(page.id)}
+            title="Elimina pagina"
+          >
+            <IconTrash />
+          </button>
+        )}
+      </div>
+      <div className="pocket-grid">
+        {Array.from({ length: total }, (_, index) => {
+          if (covered[index]) return null;
+          const slotInfo = parseSlotInfo(page.slots[String(index)]);
+          const card = slotInfo ? libraryById.get(slotInfo.cardId) : null;
+          const spanC = slotInfo ? slotInfo.spanC : 1;
+          const spanR = slotInfo ? slotInfo.spanR : 1;
+          const price = cardPrice(card);
+
+          return (
+            <div
+              key={index}
+              className={"pocket" + (dragOver === index ? " drag-over" : "") + (!card ? " empty" : "")}
+              style={{ gridColumn: `span ${spanC}`, gridRow: `span ${spanR}` }}
+              draggable={Boolean(card)}
+              onDragStart={(event) => {
+                if (!card) return;
+                isDraggingRef.current = true;
+                onDragStart(event, page.id, String(index), card.id);
+              }}
+              onDragEnd={() => {
+                setTimeout(() => {
+                  isDraggingRef.current = false;
+                }, 100);
+              }}
+              onDragOver={(event) => {
+                event.preventDefault();
+                setDragOver(index);
+              }}
+              onDragLeave={() => setDragOver(null)}
+              onDrop={(event) => {
+                isDraggingRef.current = false;
+                handleDrop(event, String(index));
+              }}
+              onClick={() => {
+                if (isDraggingRef.current) return;
+                onPocketClick(index);
+              }}
+              onDoubleClick={(event) => {
+                if (!card) return;
+                event.stopPropagation();
+                onPocketDoubleClick(card);
+              }}
+            >
+              {card && (
+                <>
+                  <img
+                    src={card.imagePath}
+                    alt={card.name}
+                    draggable="false"
+                    style={{
+                      transform:
+                        `scale(${slotInfo.scale || 1}) translate(${slotInfo.offsetX || 0}%, ${slotInfo.offsetY || 0}%) rotate(${slotInfo.rotate || 0}deg)`,
+                      transformOrigin: "center center",
+                    }}
+                  />
+                  {pricingActive && card.cardUrl && (
+                    <>
+                      <div
+                        className="pocket-lang-badge"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          if (isValidHttpUrl(card.cardUrl)) window.open(card.cardUrl, "_blank", "noopener,noreferrer");
+                        }}
+                        title="Apri link"
+                      >
+                        {card.language || detectLanguageFromName(card.name)}
+                      </div>
+                      <div
+                        className="pocket-price-badge"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          if (isValidHttpUrl(card.cardUrl)) window.open(card.cardUrl, "_blank", "noopener,noreferrer");
+                        }}
+                        title="Apri link"
+                      >
+                        {price !== null ? `${price.toFixed(2)} €` : "..."}
+                      </div>
+                    </>
+                  )}
+                  <div className="pocket-remove">
+                    <button
+                      className="pocket-remove-btn"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        removeCard(String(index));
+                      }}
+                    >
+                      Rimuovi
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

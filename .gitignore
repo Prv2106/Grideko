@@ -1,0 +1,23 @@
+# Private user data
+/data/
+
+# Dependencies and build outputs
+node_modules/
+frontend/dist/
+release/
+dist/
+
+# Agent tooling (local only)
+AGENTS.md
+CLAUDE.md
+.claude/
+.agents/
+
+# OS files
+.DS_Store
+._*
+Icon?
+Thumbs.db
+
+# Local workspace
+temp/

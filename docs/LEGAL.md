@@ -1,0 +1,27 @@
+# Vincoli legali e IP
+
+> Questo documento è una guida operativa e non costituisce consulenza legale.
+
+## Marchi e disclaimer
+Grideko è un progetto indipendente. Non è affiliato, sponsorizzato o approvato da The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast, Konami o Cardmarket. I nomi dei giochi compaiono solo in forma descrittiva ("compatibile con…"), mai nel nome, nel logo o nelle icone dell'app.
+
+## Fonti dei dati
+| Fonte | Uso | Termini principali |
+|---|---|---|
+| TCGdex | ricerca e prezzi Pokémon | dati CC BY-SA 4.0 (attribuzione); immagini © dei titolari |
+| Scryfall | ricerca e prezzi Magic | User-Agent e Accept obbligatori, al massimo circa 10 richieste/s; vietato mettere i dati dietro paywall; immagini © Wizards of the Coast |
+| YGOPRODeck | ricerca e prezzi Yu-Gi-Oh! | al massimo 20 richieste/s; le immagini vanno salvate in locale, niente hotlink ripetuti |
+
+L'attribuzione compare nella finestra di ricerca e in "Informazioni".
+
+## Regole
+- Niente scraping di siti web, né aggiramento di CAPTCHA o anti-bot.
+- Niente immagini di carte, loghi o font di terzi nel repository o nei pacchetti.
+- Le immagini scaricate restano sul computer dell'utente, per uso personale.
+- Nessuna telemetria: la rete si usa solo per ricerca e prezzi richiesti dall'utente.
+
+## Monetizzazione futura
+- Il codice è MIT: si può vendere supporto, build firmate o funzioni aggiuntive.
+- Non vendere né mettere dietro paywall i dati di Scryfall. Prima di monetizzare, ricontrollare i termini di ogni provider.
+- Le immagini delle carte non vanno mai incluse in prodotti a pagamento.
+- Per una versione commerciale conviene una consulenza legale su marchi e diritti d'autore.
