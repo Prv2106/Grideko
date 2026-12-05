@@ -540,7 +540,7 @@ export default function App() {
       const safeName = (binder.name || "album").replace(/[^a-z0-9_-]+/gi, "_");
       doc.save(`${safeName}-Grideko.pdf`);
     } catch (err) {
-      console.error("Errore durante la generazione del PDF:", err);
+      console.error("PDF generation failed:", err);
       pushToast("Errore nella creazione del PDF: " + err.message, "error");
     } finally {
       setPdfState({

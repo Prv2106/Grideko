@@ -1,42 +1,70 @@
-# Grideko
+<p align="center">
+  <img src="build/grideko_logo.jpeg" alt="Grideko logo" width="160">
+</p>
 
-Progetta i raccoglitori delle tue carte collezionabili (Pokémon, Magic: The Gathering, Yu-Gi-Oh! o carte caricate a mano), poi stampali o condividili in PDF. È un'app desktop gratuita e open source, e tutti i dati restano sul tuo computer.
+<h1 align="center">Grideko</h1>
 
-## Funzioni
-- Raccoglitori con griglie configurabili, fronte e retro.
-- Libreria di carte con cartelle, ritaglio e cestino.
-- Ricerca online tramite TCGdex, Scryfall e YGOPRODeck.
-- Prezzi indicativi aggiornati su richiesta.
-- Export PDF e backup ZIP.
+<p align="center">Plan your trading card binders page by page, then print or share them as PDF.</p>
 
-## Installazione
-Scarica l'ultima versione dalla pagina [Releases](https://github.com/Prv2106/Grideko/releases).
+Grideko is a free, open source desktop app for macOS and Windows. It works with Pokémon, Magic: The Gathering and Yu-Gi-Oh! cards, or with any card you scan or photograph yourself. Your collection stays on your computer: the app only goes online when you search for a card or refresh prices.
+
+The interface is in Italian.
+
+## Features
+
+- Binders with configurable grids (3×3, 4×3 and so on), front and back pages, and cards that span several pockets.
+- A card library with folders, image cropping and a recycle bin.
+- Online search through TCGdex, Scryfall and YGOPRODeck. Images are downloaded and kept locally.
+- Indicative prices in EUR, refreshed only when you ask. Prices you type by hand are never overwritten.
+- PDF export and ZIP backups, with a preview and undo for imports.
+
+## Install
+
+Download the latest version from [Releases](https://github.com/Prv2106/Grideko/releases).
 
 ### macOS
-1. Apri il `.dmg` (arm64 per Apple Silicon, x64 per Intel) e trascina Grideko in Applicazioni.
-2. L'app non è notarizzata da Apple. Al primo avvio vai in **Impostazioni di Sistema → Privacy e sicurezza** e scegli **Apri comunque**. In alternativa:
-   ```bash
-   xattr -dr com.apple.quarantine /Applications/Grideko.app
-   ```
+
+Open the `.dmg` (arm64 for Apple Silicon, x64 for Intel) and drag Grideko into Applications.
+
+The app is not notarized by Apple, so macOS blocks the first launch. Open **System Settings → Privacy & Security** and click **Open Anyway**, or run:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Grideko.app
+```
 
 ### Windows
-Usa l'installer `Setup` oppure la versione `portable`. Se SmartScreen mostra un avviso, scegli **Ulteriori informazioni → Esegui comunque**.
 
-I dati si trovano in `~/Library/Application Support/Grideko` (macOS) o in `%APPDATA%\Grideko` (Windows).
+Use the `Setup` installer or the `portable` executable. If SmartScreen shows a warning, click **More info → Run anyway**.
 
-## Sviluppo
-Serve Node.js 22 o superiore.
+### Where your data lives
+
+- macOS: `~/Library/Application Support/Grideko`
+- Windows: `%APPDATA%\Grideko`
+
+Back up that folder, or use the ZIP export inside the app.
+
+## Development
+
+You need Node.js 22 or later.
+
 ```bash
 npm install
-npm run dev        # backend :3001 + Vite :5173
-npm run app        # app Electron locale
+npm run dev        # backend on :3001, Vite on :5173
+npm run app        # run the Electron app locally
 npm test && npm run build && npm run check
-npm run dist:mac   # pacchetti in ~/Grideko-release
+npm run dist:mac   # macOS packages in ~/Grideko-release
 ```
-I pacchetti Windows si generano con GitHub Actions al push di un tag `v*`.
 
-## Note legali
-Grideko è un progetto indipendente. Non è affiliato, sponsorizzato o approvato da The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast, Konami o Cardmarket. Nomi, immagini delle carte e marchi appartengono ai rispettivi titolari. I dati di TCGdex sono distribuiti con licenza CC BY-SA 4.0. Vedi [docs/LEGAL.md](docs/LEGAL.md) e [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Windows packages are built by GitHub Actions when a `v*` tag is pushed.
 
-## Licenza
+The stack is React 18 with Vite for the interface and Express for the local API, with state kept in JSON and images kept as files. Electron runs both inside the app, on `127.0.0.1` only. Design notes are in [docs/PRD.md](docs/PRD.md) and [docs/adr](docs/adr).
+
+## Legal
+
+Grideko is an independent project. It is not affiliated with, sponsored or endorsed by The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast, Konami or Cardmarket. Card names, images and trademarks belong to their respective owners.
+
+Card data from TCGdex is licensed under CC BY-SA 4.0. Grideko does not scrape websites; it uses the public APIs listed above. See [docs/LEGAL.md](docs/LEGAL.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## License
+
 [MIT](LICENSE)

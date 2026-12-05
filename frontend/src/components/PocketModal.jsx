@@ -92,7 +92,7 @@ export default function PocketModal({ pocket, binder, libraryById, folders = [],
       await api.updateLibraryCard(currentCard.id, payload);
       await reloadState();
     } catch (err) {
-      console.error("Errore salvataggio link:", err);
+      console.error("Failed to save card link:", err);
       setLinkError("Errore durante il salvataggio. Riprova.");
     } finally {
       setIsSavingLink(false);
