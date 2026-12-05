@@ -12,14 +12,14 @@
     "node": ">=22"
   },
   "scripts": {
-    "postinstall": "npm --prefix frontend install",
-    "dev": "node --watch backend/server.js & npm --prefix frontend run dev",
+    "postinstall": "cd frontend && npm install",
+    "dev": "node --watch backend/server.js & cd frontend && npm run dev",
     "start": "node backend/server.js",
     "app": "npm run build && electron .",
     "test": "npm run test:backend && npm run test:frontend",
     "test:backend": "node --test --test-concurrency=1 backend/tests/*.test.js",
-    "test:frontend": "npm --prefix frontend test",
-    "build": "npm --prefix frontend run build",
+    "test:frontend": "cd frontend && npm test",
+    "build": "cd frontend && npm run build",
     "check": "find backend desktop -name '*.js' -not -path '*/node_modules/*' -exec node --check {} \\;",
     "dist:mac": "npm run build && electron-builder --mac --arm64 --x64 -c.directories.output=\"$HOME/Grideko-release\"",
     "dist:win": "npm run build && electron-builder --win --x64 -c.directories.output=\"$HOME/Grideko-release\""
