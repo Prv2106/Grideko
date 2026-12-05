@@ -31,6 +31,7 @@ function setup(overrides = {}) {
     onDragLeave: vi.fn(),
     onDrop: vi.fn(),
     onDownloadImage: vi.fn(),
+    onLinkOnline: vi.fn(),
     ...overrides,
   };
   render(<EditCardModal {...props} />);
@@ -59,5 +60,18 @@ describe("EditCardModal", () => {
     const props = setup();
     await user.type(screen.getByLabelText("Nome Carta"), "!");
     expect(props.setForm).toHaveBeenCalled();
+  });
+
+  it("offers linking an unlinked card and shows an existing link", async () => {
+    const props = setup();
+    expect(screen.getByText(/Non collegata/)).toBeTruthy();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Collega a carta online" }));
+    expect(props.onLinkOnline).toHaveBeenCalled();
+  });
+
+  it("shows the provider link of a linked card", () => {
+    setup({ editingCard: { ...editingCard, game: "pokemon", externalId: "sv1-1" } });
+    expect(screen.getByText("Collegata: pokemon sv1-1")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cambia collegamento" })).toBeTruthy();
   });
 });

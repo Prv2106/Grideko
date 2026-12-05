@@ -89,6 +89,7 @@ export const api = {
     request(`/api/library/${id}/paste-image`, jsonOptions("POST", { imageBase64 })),
   deleteCard: (id) => request(`/api/library/${id}`, { method: "DELETE" }),
   deleteCards: (ids) => request("/api/library/batch-delete", jsonOptions("POST", { ids })),
+  linkCard: (id, link) => request(`/api/library/${id}/link`, jsonOptions("PUT", link)),
   updateLibraryCard: (id, data) => request(`/api/library/${id}`, jsonOptions("PUT", data)),
   updateLibraryBatch: (updates) => request("/api/library/batch", jsonOptions("PUT", { updates })),
 

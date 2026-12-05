@@ -5,7 +5,15 @@ on:
 permissions:
   contents: write
 jobs:
+  # One draft up front: parallel electron-builder jobs would otherwise each create their own.
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --title "${GITHUB_REF_NAME#v}" --generate-notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   build:
+    needs: draft
     strategy:
       fail-fast: false
       matrix:

@@ -74,4 +74,11 @@ describe("SearchModal", () => {
     expect(screen.getByText("Errore di rete")).toBeTruthy();
     expect(screen.getByText(/Ricerca in corso/)).toBeTruthy();
   });
+
+  it("switches to link mode for an existing card", async () => {
+    const props = setup({ linkingName: "Carta Incollata" });
+    expect(screen.getByText('Collega "Carta Incollata" a una carta online')).toBeTruthy();
+    await userEvent.setup().click(screen.getByTitle("Collega a Pikachu"));
+    expect(props.onAdd).toHaveBeenCalledWith(card);
+  });
 });

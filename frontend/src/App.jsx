@@ -81,6 +81,7 @@ export default function App() {
   const [isSavingCard, setIsSavingCard] = useState(false);
   const [dragOverDetail, setDragOverDetail] = useState(false);
   const [showSearchModal, setShowSearchModal] = useState(false);
+  const [linkingCard, setLinkingCard] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchGame, setSearchGame] = useState("pokemon");
   const [searchLanguage, setSearchLanguage] = useState("it");
@@ -200,6 +201,7 @@ export default function App() {
     setConfirmDialog,
     setPromptDialog,
     setShowSearchModal,
+    setLinkingCard,
     setSelectedPocket,
     setEditingCard,
     setShowModal,
@@ -229,6 +231,7 @@ export default function App() {
           return;
         }
         actions.setShowSearchModal(false);
+        actions.setLinkingCard(null);
         actions.setSelectedPocket(null);
         actions.setEditingCard(null);
         actions.setShowModal(false);
@@ -392,6 +395,34 @@ export default function App() {
         next.delete(cardId);
         return next;
       });
+    }
+  };
+
+  const openLinkSearch = () => {
+    setLinkingCard(editingCard);
+    setSearchQuery(editingCard.name);
+    setShowSearchModal(true);
+    handleSearchOnline(null, editingCard.name);
+  };
+
+  const closeSearch = () => {
+    setShowSearchModal(false);
+    setLinkingCard(null);
+  };
+
+  const handleLinkOnlineCard = async (onlineCard) => {
+    try {
+      const updated = await api.linkCard(linkingCard.id, {
+        game: onlineCard.game,
+        externalId: onlineCard.externalId,
+        language: onlineCard.language,
+      });
+      setEditingCard(updated);
+      closeSearch();
+      await reload();
+      pushToast(`"${updated.name}" collegata a ${onlineCard.name}: il prezzo si aggiornerà con "Aggiorna Prezzi".`, "success");
+    } catch (error) {
+      pushToast("Errore durante il collegamento: " + error.message, "error");
     }
   };
 
@@ -1996,13 +2027,14 @@ export default function App() {
           loading={searchLoading}
           error={searchError}
           downloadingIds={downloadingIds}
-          addedCardIds={addedCardIds}
+          addedCardIds={linkingCard ? new Set() : addedCardIds}
+          linkingName={linkingCard?.name ?? null}
           onQueryChange={setSearchQuery}
           onGameChange={(game, language) => { setSearchGame(game); setSearchLanguage(language); setSearchResults([]); }}
           onLanguageChange={setSearchLanguage}
           onSearch={handleSearchOnline}
-          onClose={() => setShowSearchModal(false)}
-          onAdd={handleDownloadOnlineCard}
+          onClose={closeSearch}
+          onAdd={linkingCard ? handleLinkOnlineCard : handleDownloadOnlineCard}
         />
       )}
 
@@ -2642,6 +2674,7 @@ export default function App() {
           onDragLeave={handleDetailDragLeave}
           onDrop={handleDetailImageDrop}
           onDownloadImage={handleDownloadCardImage}
+          onLinkOnline={openLinkSearch}
         />
       )}
 

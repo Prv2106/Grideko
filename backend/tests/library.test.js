@@ -217,3 +217,17 @@ test("adds online cards only when the remote image is valid", () => withContext(
     assert.equal((await context.request("/api/state")).body.library.length, 1);
   }
 ));
+
+test("links an existing card to a provider card without touching its image", () => withContext({}, async (context) => {
+  const card = await createCard(context);
+  const linked = await context.json(`/api/library/${card.id}/link`, "PUT", { game: "mtg", externalId: "abc-123", language: "EN" });
+  assert.equal(linked.status, 200);
+  assert.equal(linked.body.game, "mtg");
+  assert.equal(linked.body.externalId, "abc-123");
+  assert.equal(linked.body.language, "EN");
+  assert.equal(linked.body.imagePath, card.imagePath);
+
+  assert.equal((await context.json(`/api/library/${card.id}/link`, "PUT", { game: "chess", externalId: "x" })).status, 400);
+  assert.equal((await context.json(`/api/library/${card.id}/link`, "PUT", { game: "pokemon", externalId: "" })).status, 400);
+  assert.equal((await context.json("/api/library/missing/link", "PUT", { game: "pokemon", externalId: "x" })).status, 404);
+}));

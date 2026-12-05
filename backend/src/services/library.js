@@ -310,6 +310,20 @@ export function createLibraryService({ store, config, fetchImpl = fetch }) {
     res.json({ ok: true, updatedCount: result });
   }));
 
+  // Links an existing card (e.g. a pasted photo) to a provider card so price refresh can reach it.
+  router.put("/library/:id/link", wrap((req, res) => {
+    providerFor(req.body.game);
+    const externalId = requireText(req.body.externalId, "externalId", 200);
+    const language = validateLanguage(req.body.language);
+    const card = store.update((state) => {
+      const target = findCard(state, req.params.id);
+      Object.assign(target, { game: req.body.game, externalId });
+      if (language) target.language = language;
+      return target;
+    });
+    res.json(card);
+  }));
+
   router.put("/library/:id", wrap((req, res) => {
     const card = store.update((state) => {
       const target = findCard(state, req.params.id);

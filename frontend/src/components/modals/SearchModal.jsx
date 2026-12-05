@@ -27,13 +27,14 @@ export default function SearchModal({
   onSearch,
   onClose,
   onAdd,
+  linkingName = null,
 }) {
   const current = GAMES.find((item) => item.value === game);
   return (
-    <div className="liquid-glass-backdrop" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <div className="liquid-glass-backdrop" style={linkingName ? { zIndex: 1200 } : undefined} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <div className="liquid-glass-modal">
         <div className="liquid-glass-header">
-          <h2>Cerca Carte Online</h2>
+          <h2>{linkingName ? `Collega "${linkingName}" a una carta online` : "Cerca Carte Online"}</h2>
           <button className="liquid-glass-close-btn" onClick={onClose} title="Chiudi">&times;</button>
         </div>
 
@@ -104,7 +105,7 @@ export default function SearchModal({
                     className="liquid-card-thumb"
                     onClick={() => { if (!isDownloading && !isAdded) onAdd(card); }}
                     style={{ cursor: isAdded ? "default" : isDownloading ? "wait" : "pointer" }}
-                    title={isAdded ? "Già aggiunta alla libreria" : isDownloading ? "Download in corso..." : `Aggiungi ${card.name} alla libreria`}
+                    title={isAdded ? "Già aggiunta alla libreria" : isDownloading ? "Download in corso..." : linkingName ? `Collega a ${card.name}` : `Aggiungi ${card.name} alla libreria`}
                   >
                     <div className="liquid-card-image-wrapper">
                       <img src={card.imageUrl} alt={card.name} loading="lazy" />

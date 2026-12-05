@@ -16,6 +16,7 @@ export default function EditCardModal({
   onDragLeave,
   onDrop,
   onDownloadImage,
+  onLinkOnline,
 }) {
   return (
   <div className="liquid-glass-backdrop" style={{ zIndex: 1100 }} onClick={() => { if (!isSaving) onClose(); }}>
@@ -103,6 +104,20 @@ export default function EditCardModal({
                 onChange={e => setForm(prev => ({ ...prev, cardUrl: e.target.value }))}
                 disabled={isSaving}
               />
+            </div>
+
+            <div className="detail-form-group full-width">
+              <span className="detail-label">Prezzo automatico</span>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px", color: "var(--text-2)" }}>
+                <span style={{ flex: 1 }}>
+                  {editingCard.externalId
+                    ? `Collegata: ${editingCard.game} ${editingCard.externalId}`
+                    : "Non collegata: il prezzo resta quello inserito a mano."}
+                </span>
+                <button type="button" className="btn" onClick={onLinkOnline} disabled={isSaving}>
+                  {editingCard.externalId ? "Cambia collegamento" : "Collega a carta online"}
+                </button>
+              </div>
             </div>
 
             <div className="detail-form-group full-width">
