@@ -131,7 +131,6 @@ export default function App() {
   const detailFileRef = useRef(null);
   const bindersRef = useRef([]);
   const toastCounterRef = useRef(0);
-  const glowRef = useRef(null);
   const workspaceBodyRef = useRef(null);
   const slotsSaveChain = useRef(Promise.resolve());
 
@@ -309,29 +308,6 @@ export default function App() {
   useEffect(() => {
     document.body.classList.toggle("light", resolvedTheme === "light");
   }, [resolvedTheme]);
-
-  // Mouse movement is throttled to one animation frame to avoid style thrashing.
-  useEffect(() => {
-    let frame = 0;
-    let pointerX = 0;
-    let pointerY = 0;
-    function handleMouseMove(event) {
-      pointerX = event.clientX;
-      pointerY = event.clientY;
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        // Scoped to the glow element: setting it on <html> restyled the whole document.
-        glowRef.current?.style.setProperty("--mouse-x", `${pointerX}px`);
-        glowRef.current?.style.setProperty("--mouse-y", `${pointerY}px`);
-        frame = 0;
-      });
-    }
-    window.addEventListener("mousemove", handleMouseMove);
-    return () => {
-      window.removeEventListener("mousemove", handleMouseMove);
-      if (frame) cancelAnimationFrame(frame);
-    };
-  }, []);
 
   // Global paste handler
   const clippingsFolderId = useEvent(async () => {
@@ -1268,16 +1244,6 @@ export default function App() {
         />
       ) : (
         <>
-      {/* Dynamic Antigravity Space Background */}
-      <div className="antigravity-bg">
-        <div className="space-dust" />
-        <div className="glow-blob blob-1" />
-        <div className="glow-blob blob-2" />
-        <div className="glow-blob blob-3" />
-        <div className="glow-blob blob-4" />
-        <div className="interactive-glow" ref={glowRef} />
-      </div>
-
       {/* === Sidebar === */}
       <div className={"sidebar" + (showLeftSidebar ? "" : " collapsed")}>
         <div className="sidebar-header">
@@ -1350,97 +1316,37 @@ export default function App() {
                   <button 
                     className="btn btn-icon" 
                     onClick={handleUndoDeletePage}
-                    style={{ 
-                      marginLeft: "12px", 
-                      width: "28px", 
-                      height: "28px",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center"
-                    }}
+                    style={{ marginLeft: "var(--space-3)" }}
                     title={t("app.undoDeletePage")}
+                    aria-label={t("app.undoDeletePage")}
                   >
                     <IconUndo />
                   </button>
                 )}
               </div>
-              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                
-                {/* Valore Album Counter Badge */}
-                <div className="value-counter" style={{ 
-                  fontSize: "11px", 
-                  fontWeight: "700", 
-                  background: pricingActive ? "color-mix(in srgb, var(--accent) 12%, transparent)" : "rgba(255, 255, 255, 0.05)", 
-                  border: pricingActive ? "1px solid color-mix(in srgb, var(--accent) 25%, transparent)" : "1px solid rgba(255, 255, 255, 0.1)", 
-                  color: pricingActive ? "var(--accent)" : "var(--text-3)", 
-                  padding: "0 12px", 
-                  borderRadius: "99px",
-                  height: "28px",
-                  display: "flex",
-                  alignItems: "center"
-                }}>
-                  {t("price.estimatedValue")}: {pricingActive ? formatEuro(binderValue) : t("price.off")}
-                </div>
-
-                {/* Pricing Radio Buttons (Off / On) */}
-                <div className="pricing-radio-group" style={{ 
-                  display: "flex", 
-                  alignItems: "center", 
-                  gap: "10px", 
-                  background: "rgba(255, 255, 255, 0.04)", 
-                  padding: "0 12px", 
-                  borderRadius: "99px", 
-                  border: "1px solid rgba(255, 255, 255, 0.08)",
-                  height: "28px"
-                }}>
-                  <span style={{ fontSize: "11px", fontWeight: "600", color: "var(--text-3)" }}>{t("app.prices")}</span>
-                  <label style={{ display: "flex", alignItems: "center", gap: "3px", fontSize: "11px", cursor: "pointer", color: "var(--text-1)" }}>
-                    <input 
-                      type="radio" 
-                      name="pricingActive" 
-                      checked={!pricingActive} 
-                      onChange={() => setPricingActive(false)} 
-                      style={{ accentColor: "var(--accent)", margin: 0 }} 
-                    /> Off
+              <div className="toolbar">
+                <div className="toolbar-group">
+                  <label className="toolbar-switch">
+                    <input type="checkbox" role="switch" checked={pricingActive} onChange={(event) => setPricingActive(event.target.checked)} />
+                    <span>{t("app.prices")}</span>
                   </label>
-                  <label style={{ display: "flex", alignItems: "center", gap: "3px", fontSize: "11px", cursor: "pointer", color: "var(--text-1)" }}>
-                    <input 
-                      type="radio" 
-                      name="pricingActive" 
-                      checked={pricingActive} 
-                      onChange={() => setPricingActive(true)} 
-                      style={{ accentColor: "var(--accent)", margin: 0 }} 
-                    /> On
-                  </label>
+                  {pricingActive && (
+                    <span className="toolbar-value" title={t("price.estimatedValue")}>{formatEuro(binderValue)}</span>
+                  )}
+                  <button
+                    className="btn btn-sm"
+                    onClick={handleRefreshPrices}
+                    disabled={refreshingPrices || !binder || pages.length === 0}
+                    title={t("app.refreshPricesHint")}
+                  >
+                    <IconRefresh /> {t("app.refreshPrices")}
+                  </button>
                 </div>
-
-                {/* Price refresh through the public card APIs */}
-                <button
-                  className="btn btn-sm btn-accent"
-                  style={{ display: "flex", alignItems: "center", height: "28px", gap: "6px", fontWeight: "600" }}
-                  onClick={handleRefreshPrices}
-                  disabled={refreshingPrices || !binder || pages.length === 0}
-                  title={t("app.refreshPricesHint")}
-                >
-                  <IconRefresh /> {t("app.refreshPrices")}
-                </button>
-
-                {/* Share Binder Button */}
-                <button 
-                  className="btn btn-sm"
-                  style={{ display: "flex", alignItems: "center", height: "28px", gap: "4px" }}
-                  onClick={handleSharePdf}
-                  disabled={pages.length === 0 || pdfState.isGenerating}
-                  title={t("app.shareHint")}
-                >
-                  <IconShare /> {t("app.share")}
-                </button>
-
+                <div className="toolbar-group">
                 {/* Zoom Popover Toggle */}
                 <div className="header-popover-wrapper" style={{ position: "relative" }}>
                   <button 
                     className={"btn btn-icon" + (activePopover === "zoom" ? " active" : "")} 
-                    style={{ width: "28px", height: "28px" }}
                     onClick={() => setActivePopover(activePopover === "zoom" ? null : "zoom")}
                     title={t("app.zoom")}
                   >
@@ -1492,7 +1398,6 @@ export default function App() {
                 <div className="header-popover-wrapper" style={{ position: "relative" }}>
                   <button 
                     className={"btn btn-icon" + (activePopover === "color" ? " active" : "")} 
-                    style={{ width: "28px", height: "28px" }}
                     onClick={() => setActivePopover(activePopover === "color" ? null : "color")}
                     title={t("app.colors")}
                   >
@@ -1531,10 +1436,20 @@ export default function App() {
                   )}
                 </div>
 
-                {/* Add Page Button */}
-                <button className="btn btn-sm btn-primary" onClick={handleAddPage}>
-                  <IconPlus /> {t("app.page")}
-                </button>
+                </div>
+                <div className="toolbar-group">
+                  <button
+                    className="btn btn-sm"
+                    onClick={handleSharePdf}
+                    disabled={pages.length === 0 || pdfState.isGenerating}
+                    title={t("app.shareHint")}
+                  >
+                    <IconShare /> {t("app.share")}
+                  </button>
+                  <button className="btn btn-sm btn-primary" onClick={handleAddPage}>
+                    <IconPlus /> {t("app.page")}
+                  </button>
+                </div>
               </div>
             </div>
             <div ref={workspaceBodyRef} className="workspace-body" style={{ "--zoom": zoom, "--cols": binder.cols, "--rows": binder.rows }}>
@@ -1575,6 +1490,7 @@ export default function App() {
                       className="btn btn-icon"
                       disabled={pageIdx <= 0 || flipState.isFlipping}
                       onClick={handlePrevPage}
+                      aria-label={t("nav.prev")}
                     >
                       <IconChevL />
                     </button>
@@ -1593,6 +1509,7 @@ export default function App() {
                       className="btn btn-icon"
                       disabled={pageIdx + 1 >= totalSpreads || flipState.isFlipping}
                       onClick={handleNextPage}
+                      aria-label={t("nav.next")}
                     >
                       <IconChevR />
                     </button>
@@ -1609,12 +1526,6 @@ export default function App() {
             </div>
           </div>
         )}
-        <footer className="workspace-footer">
-          <div className="footer-glow" />
-          <span style={{ position: "relative", zIndex: 2 }}>
-            &copy; {new Date().getFullYear()} - Powered by Alberto Provenzano
-          </span>
-        </footer>
       </div>
 
       {/* === Library Panel === */}

@@ -106,7 +106,7 @@ describe("App", () => {
       vi.stubGlobal("fetch", fetchMock);
       render(<App />);
       await screen.findAllByText("Test Binder");
-      fireEvent.click(screen.getByRole("button", { name: /Pagina/ }));
+      fireEvent.click(screen.getByRole("button", { name: /^Pagina$/ }));
       expect(await screen.findByText(/Disco pieno/)).toBeTruthy();
       vi.advanceTimersByTime(10000);
       expect(screen.getByText(/Disco pieno/)).toBeTruthy();

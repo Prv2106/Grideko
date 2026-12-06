@@ -283,7 +283,7 @@
   "app.backToShelf": "Torna allo scaffale",
   "app.binderMeta": "{cols}x{rows} - {pages} pagine",
   "app.undoDeletePage": "Annulla eliminazione pagina",
-  "app.prices": "Prezzi:",
+  "app.prices": "Prezzi",
   "app.refreshPricesHint": "Aggiorna i prezzi delle carte aggiunte dalla ricerca online",
   "app.refreshPrices": "Aggiorna prezzi",
   "app.shareHint": "Condividi album come PDF",
@@ -325,5 +325,8 @@
   "pdf.generating": "Generazione album in corso...",
   "pick.libraryTitle": "Scegli una carta per la tasca (pagina {page})",
   "folder.clippings": "Ritagli",
-  "app.newPage": "Nuova pagina"
+  "app.newPage": "Nuova pagina",
+  "nav.prev": "Pagina precedente",
+  "nav.next": "Pagina successiva",
+  "about.credit": "Creato da Alberto Provenzano."
 }

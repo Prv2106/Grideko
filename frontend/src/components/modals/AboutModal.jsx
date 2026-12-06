@@ -10,6 +10,7 @@ export default function AboutModal({ onClose }) {
         <p>{t("about.sources")}</p>
         <p className="about-disclaimer">{t("about.disclaimer")}</p>
         <p className="about-disclaimer">{t("about.license")}</p>
+        <p className="about-disclaimer">{t("about.credit")}</p>
         <div className="modal-actions">
           <button type="button" className="btn btn-accent" onClick={onClose}>{t("common.close")}</button>
         </div>

@@ -283,7 +283,7 @@
   "app.backToShelf": "Back to the shelf",
   "app.binderMeta": "{cols}x{rows} - {pages} pages",
   "app.undoDeletePage": "Undo page deletion",
-  "app.prices": "Prices:",
+  "app.prices": "Prices",
   "app.refreshPricesHint": "Refresh the prices of cards added from online search",
   "app.refreshPrices": "Refresh prices",
   "app.shareHint": "Share the binder as PDF",
@@ -325,5 +325,8 @@
   "pdf.generating": "Generating the binder...",
   "pick.libraryTitle": "Choose a card for the pocket (page {page})",
   "folder.clippings": "Clippings",
-  "app.newPage": "New page"
+  "app.newPage": "New page",
+  "nav.prev": "Previous page",
+  "nav.next": "Next page",
+  "about.credit": "Made by Alberto Provenzano."
 }

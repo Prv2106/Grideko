@@ -24,7 +24,8 @@ window.
 | `--text-label` | 12 / 16 | 500 | Field labels, toolbar buttons |
 | `--text-caption` | 11 / 14 | 400 | Metadata, hints. The minimum size. |
 
-Labels are sentence case ("Page layout", not "LAYOUT PAGINA"). Nothing below 11 px.
+Labels are sentence case ("Page layout", not "LAYOUT PAGINA"). Nothing below 11 px, except badges
+printed on a card or spine thumbnail (10 px), which scale with the object.
 
 ## 2. Palette
 
