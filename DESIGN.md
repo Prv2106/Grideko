@@ -118,7 +118,7 @@ The only animation tool is CSS (transitions, keyframes and `linear()` springs). 
 
 | | macOS | Windows |
 |---|---|---|
-| Window | `titleBarStyle: "hiddenInset"`, traffic lights inside the toolbar (left inset 80 px) | Standard frame with `titleBarOverlay` matching `--bg-surface` |
+| Window | Standard frame for now. Open: `hiddenInset` with the traffic lights in the toolbar, once the collapsed rail can host them | Standard frame. Open: `titleBarOverlay` matching `--bg-surface` |
 | Font | SF Pro (system) | Segoe UI Variable |
 | Primary button | Right of a dialog, after Cancel | Right of a dialog, after Cancel |
 | Shortcuts | ⌘ | Ctrl |

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, nativeImage, session, shell } from "electron";
+import { app, BrowserWindow, nativeImage, session, shell, nativeTheme } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { createConfig, defaultDataDir } from "../backend/src/config.js";
@@ -42,7 +42,8 @@ async function createWindow() {
     height: 900,
     minWidth: 1000,
     minHeight: 640,
-    backgroundColor: "#0f0f11",
+    // Matches --bg-app so the first frame never flashes the wrong theme.
+    backgroundColor: nativeTheme.shouldUseDarkColors ? "#17130f" : "#f3efe8",
     title: "Grideko",
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
   });

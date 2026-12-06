@@ -32,7 +32,7 @@ function LibraryCard({ card, pricingActive, folderName, selected, onPick, onTogg
       <img src={thumbUrl(card)} alt={card.name} loading="lazy" decoding="async" />
       <div className="card-thumb-name">{card.name}</div>
 
-      {folderName && <div className="card-thumb-folder">📁 {folderName}</div>}
+      {folderName && <div className="card-thumb-folder">{folderName}</div>}
 
       {onToggleSelect && (
         <button

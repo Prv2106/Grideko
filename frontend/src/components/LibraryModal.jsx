@@ -116,18 +116,19 @@ export default function LibraryModal({
 
             <div className="library-modal-value">
               <div className="library-modal-value-head">
-                <span>{t("price.estimatedValue")}</span>
-                <label><input type="radio" name="modalPricingActive" checked={!pricingActive} onChange={() => onPricingChange(false)} /> Off</label>
-                <label><input type="radio" name="modalPricingActive" checked={pricingActive} onChange={() => onPricingChange(true)} /> On</label>
+                <label className="toolbar-switch">
+                  <span>{t("price.estimatedValue")}</span>
+                  <input type="checkbox" role="switch" checked={pricingActive} onChange={(event) => onPricingChange(event.target.checked)} />
+                </label>
               </div>
               <div className="library-modal-value-row">
                 <span>{t("libraryModal.libraryTotal")}</span>
-                <strong>{pricingActive ? formatEuro(totalValue) : t("price.off")}</strong>
+                <strong>{pricingActive ? formatEuro(totalValue) : "–"}</strong>
               </div>
               {folder !== "all" && (
                 <div className="library-modal-value-row">
                   <span>{t("libraryModal.currentFolder")}</span>
-                  <strong className="accent">{pricingActive ? formatEuro(filteredValue) : t("price.off")}</strong>
+                  <strong className="accent">{pricingActive ? formatEuro(filteredValue) : "–"}</strong>
                 </div>
               )}
             </div>
