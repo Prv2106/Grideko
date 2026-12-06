@@ -9,6 +9,8 @@ const card = {
   language: "IT",
   lowPrice: 1.5,
   cardUrl: "https://example.com/pikachu",
+  game: "pokemon",
+  externalId: "sv1-1",
 };
 
 const binder = { id: "binder-1", rows: 2, cols: 2 };
@@ -21,6 +23,7 @@ function renderPanel(overrides = {}) {
     onDragStart: vi.fn(),
     onPocketClick: vi.fn(),
     onPocketDoubleClick: vi.fn(),
+    onRemoveCard: vi.fn(),
   };
   const props = {
     binder,
@@ -41,19 +44,31 @@ describe("PagePanel", () => {
     expect(screen.getByAltText("Pikachu")).toBeTruthy();
     expect(screen.getByText("Pagina 1")).toBeTruthy();
     expect(screen.getByText("IT")).toBeTruthy();
-    expect(screen.getByText("1.50 €")).toBeTruthy();
+    expect(screen.getByText("1,50 €")).toBeTruthy();
+    expect(screen.getByAltText("Pikachu").getAttribute("src")).toBe("/thumbs/pikachu.png");
     expect(screen.getByText(/Valore:/)).toBeTruthy();
   });
 
+  it("shows the price badge only on online cards, even without a link", () => {
+    const online = { ...card, cardUrl: null };
+    const { unmount } = renderPanel({ pricingActive: true, libraryById: new Map([[card.id, online]]) });
+    expect(screen.getByText("1,50 €", { selector: ".pocket-price-badge" })).toBeTruthy();
+    unmount();
+    const local = { id: card.id, name: "Foto", imagePath: card.imagePath };
+    const { container } = renderPanel({ pricingActive: true, libraryById: new Map([[card.id, local]]) });
+    expect(container.querySelector(".pocket-price-badge")).toBeNull();
+  });
+
   it("opens and removes pockets", () => {
-    const { container, onPocketClick, onUpdateSlots } = renderPanel();
+    const { container, onPocketClick, onRemoveCard, props } = renderPanel();
     const pockets = container.querySelectorAll(".pocket");
     fireEvent.click(pockets[1]);
-    expect(onPocketClick).toHaveBeenCalledWith(1);
+    expect(onPocketClick).toHaveBeenCalledWith(props.page, 1, false);
+    fireEvent.click(pockets[0]);
+    expect(onPocketClick).toHaveBeenLastCalledWith(props.page, 0, true);
 
     fireEvent.click(screen.getByText("Rimuovi"));
-    const updater = onUpdateSlots.mock.calls[0][1];
-    expect(updater({ 0: card.id })).toEqual({});
+    expect(onRemoveCard).toHaveBeenCalledWith("page-1", "0");
   });
 
   it("opens card details on double click", () => {

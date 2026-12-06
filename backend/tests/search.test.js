@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createTestContext } from "./helpers.js";
+import { matchesNumber, normalizeNumber, parseQuery } from "../src/services/search.js";
 
 function createSearchFetch(counters) {
   return async (url) => {
@@ -38,12 +39,13 @@ async function withContext(fetchImpl, run) {
   }
 }
 
-test("searches TCGdex, maps set metadata and skips cards without images", () => withContext(
+test("searches TCGdex, maps set metadata and counts cards without images", () => withContext(
   createSearchFetch({ pokedex: 0, sets: 0, cards: 0 }),
   async (context) => {
     const result = await context.request("/api/cards/search?game=pokemon&q=pikachu&lang=en");
     assert.equal(result.status, 200);
     assert.equal(result.body.data.length, 1);
+    assert.equal(result.body.withoutImage, 1);
     assert.equal(result.body.data[0].name, "Pikachu");
     assert.equal(result.body.data[0].set, "Base Set");
     assert.equal(result.body.data[0].imageUrl, "https://assets.tcgdex.net/en/base/base1/58/low.png");
@@ -127,3 +129,88 @@ test("searches Scryfall and YGOPRODeck and maps no-match statuses to empty resul
   assert.deepEqual((await context.request("/api/cards/search?game=mtg&q=nothing&lang=en")).body.data, []);
   assert.deepEqual((await context.request("/api/cards/search?game=yugioh&q=nothing&lang=en")).body.data, []);
 }));
+
+test("parses a card number typed after the name", () => {
+  assert.deepEqual(parseQuery("charizard 4/102"), { name: "charizard", number: "4/102" });
+  assert.deepEqual(parseQuery("mew #151"), { name: "mew", number: "#151" });
+  assert.deepEqual(parseQuery("pikachu 058"), { name: "pikachu", number: "058" });
+  assert.deepEqual(parseQuery("Porygon2"), { name: "Porygon2", number: "" });
+  assert.deepEqual(parseQuery("Lightning Bolt"), { name: "Lightning Bolt", number: "" });
+});
+
+test("matches card numbers across provider formats", () => {
+  assert.equal(normalizeNumber("004/102"), "4");
+  assert.equal(matchesNumber("4", "4/102"), true);
+  assert.equal(matchesNumber("CC002", "2"), true);
+  assert.equal(matchesNumber("LOB-005", "5"), true);
+  assert.equal(matchesNumber("14", "4"), false);
+  assert.equal(matchesNumber("CC004", "cc2"), false);
+});
+
+test("filters TCGdex by exact set and by number", async () => {
+  const urls = [];
+  await withContext(async (url) => {
+    urls.push(url);
+    if (url.includes("pokedex.json")) return jsonResponse([]);
+    if (url.endsWith("/sets")) return jsonResponse([{ id: "base1", name: "Base Set" }]);
+    return jsonResponse([
+      { id: "base1-4", localId: "4", name: "Charizard", image: "https://assets.tcgdex.net/en/base/base1/4" },
+      { id: "base1-14", localId: "14", name: "Raichu", image: "https://assets.tcgdex.net/en/base/base1/14" },
+    ]);
+  }, async (context) => {
+    const bySet = await context.request("/api/cards/search?game=pokemon&set=base1&number=4&lang=en");
+    assert.equal(bySet.status, 200);
+    assert.deepEqual(bySet.body.data.map((card) => card.externalId), ["base1-4"]);
+    assert.ok(urls.some((url) => url.includes("set.id=eq%3Abase1") && !url.includes("name=")));
+    const typed = await context.request(`/api/cards/search?game=pokemon&q=${encodeURIComponent("charizard 4/102")}&lang=en`);
+    assert.deepEqual(typed.body.data.map((card) => card.externalId), ["base1-4"]);
+    const missing = await context.request("/api/cards/search?game=pokemon&number=4&lang=en");
+    assert.equal(missing.status, 400);
+  });
+});
+
+test("passes set and number filters to Scryfall and YGOPRODeck", async () => {
+  const urls = [];
+  await withContext(async (url) => {
+    urls.push(decodeURIComponent(url.replaceAll("+", " ")));
+    if (url.includes("scryfall.com")) {
+      return jsonResponse({ data: [{
+        id: "mtg-1", name: "Lightning Bolt", collector_number: "161", set_name: "Alpha",
+        image_uris: { small: "https://cards.scryfall.io/small/a.jpg", normal: "https://cards.scryfall.io/normal/a.jpg" },
+      }] });
+    }
+    return jsonResponse({ data: [{
+      id: 46986414, name: "Dark Magician", type: "Normal Monster",
+      card_sets: [{ set_code: "LOB-005", set_name: "Legend of Blue Eyes" }, { set_code: "SDY-006", set_name: "Starter Deck: Yugi" }],
+      card_images: [{ image_url: "https://images.ygoprodeck.com/images/cards/1.jpg", image_url_small: "https://images.ygoprodeck.com/images/cards_small/1.jpg" }],
+    }] });
+  }, async (context) => {
+    const mtg = await context.request("/api/cards/search?game=mtg&q=bolt&set=lea&number=161&lang=en");
+    assert.equal(mtg.body.data.length, 1);
+    assert.ok(urls.some((url) => url.includes("q=bolt e:lea cn:161")));
+    const ygo = await context.request(`/api/cards/search?game=yugioh&set=${encodeURIComponent("Starter Deck: Yugi")}&lang=en`);
+    assert.equal(ygo.body.data[0].number, "SDY-006");
+    assert.ok(urls.some((url) => url.includes("cardset=Starter Deck: Yugi") && !url.includes("fname")));
+  });
+});
+
+test("lists sets per game, cached, and maps outages to 502", async () => {
+  let calls = 0;
+  await withContext(async (url) => {
+    calls += 1;
+    if (url.includes("tcgdex")) return jsonResponse([{ id: "cel25cc", name: "Celebrations Classic Collection" }]);
+    if (url.includes("scryfall")) return jsonResponse({ data: [{ code: "lea", name: "Limited Edition Alpha" }] });
+    return new Response("down", { status: 500 });
+  }, async (context) => {
+    const pokemon = await context.request("/api/cards/sets?game=pokemon&lang=en");
+    assert.deepEqual(pokemon.body.data, [{ id: "cel25cc", name: "Celebrations Classic Collection" }]);
+    await context.request("/api/cards/sets?game=pokemon&lang=en");
+    const mtg = await context.request("/api/cards/sets?game=mtg&lang=en");
+    assert.deepEqual(mtg.body.data, [{ id: "lea", name: "Limited Edition Alpha" }]);
+    assert.equal(calls, 2);
+    const ygo = await context.request("/api/cards/sets?game=yugioh&lang=en");
+    assert.equal(ygo.status, 502);
+    const invalid = await context.request("/api/cards/sets?game=pokemon&lang=xx");
+    assert.equal(invalid.status, 400);
+  });
+});

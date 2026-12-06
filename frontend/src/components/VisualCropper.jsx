@@ -1,9 +1,11 @@
 import { useRef, useState } from "react";
+import { t } from "../i18n/index.js";
 
 export default function VisualCropper({ imagePath, onClose, onSave }) {
   const imgRef = useRef(null);
   const [imgLoaded, setImgLoaded] = useState(false);
   const [crop, setCrop] = useState({ x: 10, y: 10, w: 80, h: 80 }); 
+  const [saving, setSaving] = useState(false);
   const aspect = 120 / 168; // exact pocket aspect ratio: 0.7142857...
 
   const handleImageLoad = () => {
@@ -188,8 +190,15 @@ export default function VisualCropper({ imagePath, onClose, onSave }) {
     
     ctx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
     
-    const croppedDataUrl = canvas.toDataURL("image/png");
-    onSave(croppedDataUrl);
+    // PNG keeps the transparent rounded corners; toBlob avoids a multi-MB base64 string.
+    setSaving(true);
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        setSaving(false);
+        throw new Error("Canvas export failed");
+      }
+      onSave(new File([blob], "crop.png", { type: "image/png" }));
+    }, "image/png");
   };
 
   return (
@@ -206,9 +215,9 @@ export default function VisualCropper({ imagePath, onClose, onSave }) {
         borderRadius: "16px",
         boxShadow: "0 20px 40px rgba(0, 0, 0, 0.6)"
       }} onClick={(e) => e.stopPropagation()}>
-        <h3 style={{ margin: "0 0 6px 0", color: "#fff" }}>Ritaglia Immagine</h3>
+        <h3 style={{ margin: "0 0 6px 0", color: "#fff" }}>{t("crop.title")}</h3>
         <div style={{ fontSize: "12px", color: "var(--text-3)", marginBottom: "16px" }}>
-          Trascina la casella per posizionarla o trascina i cerchi bianchi sugli angoli per ridimensionare.
+          {t("crop.hint")}
         </div>
         
         {/* Cropping Workspace */}
@@ -327,8 +336,8 @@ export default function VisualCropper({ imagePath, onClose, onSave }) {
         
         {/* Modal Actions */}
         <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", marginTop: "20px" }}>
-          <button type="button" className="btn" style={{ padding: "8px 18px", borderRadius: "8px" }} onClick={onClose}>Annulla</button>
-          <button type="button" className="btn btn-primary" style={{ padding: "8px 18px", borderRadius: "8px" }} onClick={handleSave}>Salva Ritaglio</button>
+          <button type="button" className="btn" style={{ padding: "8px 18px", borderRadius: "8px" }} onClick={onClose}>{t("common.cancel")}</button>
+          <button type="button" className="btn btn-primary" style={{ padding: "8px 18px", borderRadius: "8px" }} onClick={handleSave} disabled={saving}>{saving ? t("crop.saving") : t("crop.save")}</button>
         </div>
       </div>
     </div>

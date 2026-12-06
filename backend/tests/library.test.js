@@ -73,6 +73,8 @@ test("validates pasted image payloads", () => withContext({}, async (context) =>
 test("updates card metadata and rejects unsafe urls", () => withContext({}, async (context) => {
   const folder = (await context.json("/api/folders", "POST", { name: "Binder folder" })).body;
   const card = await createCard(context);
+  // Link and price are reserved to online cards (game + externalId).
+  context.store.update((state) => Object.assign(state.library.find((item) => item.id === card.id), { game: "mtg", externalId: "mtg-1" }));
 
   const updated = await context.json(`/api/library/${card.id}`, "PUT", {
     name: "Updated",
@@ -169,10 +171,13 @@ test("batch deletes cards in one request", () => withContext({}, async (context)
   assert.deepEqual(state.binders[0].pages[0].slots, {});
 }));
 
-test("adds online cards only when the remote image is valid", () => withContext(
+test("adds online cards with their current price, only when the remote image is valid", () => withContext(
   {
     fetchImpl: async (url) => {
       if (url.includes("/missing")) return new Response("not found", { status: 404 });
+      // The price is read in the card's own TCGdex catalog.
+      if (url === "https://api.tcgdex.net/v2/it/cards/sv03.5-001") return Response.json({ pricing: { cardmarket: { low: 1, trend: 3.456 } } });
+      assert.ok(!url.includes("api.tcgdex.net"), `unexpected price lookup ${url}`);
       return new Response(Buffer.from(PNG_BASE64, "base64"), {
         status: 200,
         headers: { "Content-Type": "image/png" },
@@ -192,6 +197,8 @@ test("adds online cards only when the remote image is valid", () => withContext(
     assert.equal(card.body.language, "IT");
     assert.equal(card.body.game, "pokemon");
     assert.equal(card.body.externalId, "sv03.5-001");
+    assert.equal(card.body.lowPrice, 3.46);
+    assert.equal(card.body.priceSource, "Cardmarket via TCGdex");
 
     const failed = await context.json("/api/library/add-online", "POST", {
       game: "pokemon",
@@ -218,16 +225,15 @@ test("adds online cards only when the remote image is valid", () => withContext(
   }
 ));
 
-test("links an existing card to a provider card without touching its image", () => withContext({}, async (context) => {
+test("local photos are plain cardboard: no link and no price", () => withContext({}, async (context) => {
   const card = await createCard(context);
-  const linked = await context.json(`/api/library/${card.id}/link`, "PUT", { game: "mtg", externalId: "abc-123", language: "EN" });
-  assert.equal(linked.status, 200);
-  assert.equal(linked.body.game, "mtg");
-  assert.equal(linked.body.externalId, "abc-123");
-  assert.equal(linked.body.language, "EN");
-  assert.equal(linked.body.imagePath, card.imagePath);
-
-  assert.equal((await context.json(`/api/library/${card.id}/link`, "PUT", { game: "chess", externalId: "x" })).status, 400);
-  assert.equal((await context.json(`/api/library/${card.id}/link`, "PUT", { game: "pokemon", externalId: "" })).status, 400);
-  assert.equal((await context.json("/api/library/missing/link", "PUT", { game: "pokemon", externalId: "x" })).status, 404);
+  assert.equal((await context.json(`/api/library/${card.id}`, "PUT", { cardUrl: "https://example.com/c" })).status, 400);
+  assert.equal((await context.json(`/api/library/${card.id}`, "PUT", { lowPrice: 3 })).status, 400);
+  const batch = await context.json("/api/library/batch", "PUT", { updates: [{ id: card.id, lowPrice: 2 }] });
+  assert.equal(batch.status, 400);
+  // The old "link a photo to an online card" route is gone.
+  assert.equal((await context.json(`/api/library/${card.id}/link`, "PUT", { game: "mtg", externalId: "x" })).status, 404);
+  const state = (await context.request("/api/state")).body;
+  assert.equal(state.library[0].lowPrice, null);
+  assert.equal(state.library[0].cardUrl, null);
 }));

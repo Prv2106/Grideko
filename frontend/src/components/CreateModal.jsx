@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { COLOR_PRESETS } from "../data/color-presets.js";
+import { COLOR_PRESETS, POCKET_COLOR_PRESETS } from "../data/color-presets.js";
+import { t } from "../i18n/index.js";
 
 const PRESETS = [
   { label: "3x3", rows: 3, cols: 3 },
@@ -9,36 +10,73 @@ const PRESETS = [
   { label: "1x1", rows: 1, cols: 1 },
 ];
 
+function ColorField({ label, presets, value, onChange }) {
+  return (
+    <div className="field">
+      <label>{label}</label>
+      <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "6px" }}>
+        {presets.map((item) => (
+          <button
+            type="button"
+            key={item.value}
+            className={"grid-preset" + (value === item.value ? " active" : "")}
+            style={{ display: "flex", alignItems: "center", gap: "6px", padding: "6px 10px" }}
+            onClick={() => onChange(item.value)}
+          >
+            <span
+              style={{
+                width: "10px",
+                height: "10px",
+                borderRadius: "50%",
+                background: item.value,
+                display: "inline-block",
+                border: "1px solid rgba(255,255,255,0.1)",
+              }}
+            />
+            {t(item.name)}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Binder creation dialog with preset and custom grid layouts. */
 export default function CreateModal({ onClose, onCreate }) {
   const [name, setName] = useState("");
   const [preset, setPreset] = useState("3x3");
   const [customRows, setCustomRows] = useState(3);
   const [customCols, setCustomCols] = useState(3);
-  const [color, setColor] = useState("#0f0f11");
+  const [color, setColor] = useState(COLOR_PRESETS[0].value);
+  const [pocketColor, setPocketColor] = useState(POCKET_COLOR_PRESETS[0].value);
+  const [submitting, setSubmitting] = useState(false);
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
     const trimmedName = name.trim();
-    if (!trimmedName) return;
-    if (preset === "custom") {
-      onCreate(trimmedName, customRows, customCols, color);
-      return;
+    if (!trimmedName || submitting) return;
+    const { rows, cols } = preset === "custom"
+      ? { rows: customRows, cols: customCols }
+      : PRESETS.find((item) => item.label === preset);
+    // Blocks double submits that would create duplicate binders.
+    setSubmitting(true);
+    try {
+      await onCreate(trimmedName, rows, cols, color, pocketColor);
+    } finally {
+      setSubmitting(false);
     }
-    const selected = PRESETS.find((item) => item.label === preset);
-    onCreate(trimmedName, selected.rows, selected.cols, color);
   }
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <form className="modal" onClick={(event) => event.stopPropagation()} onSubmit={submit}>
-        <h3>Nuovo Raccoglitore</h3>
+        <h3>{t("create.title")}</h3>
         <div className="field">
-          <label htmlFor="binder-name">Nome</label>
-          <input id="binder-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="es. Collezione principale" autoFocus required />
+          <label htmlFor="binder-name">{t("create.name")}</label>
+          <input id="binder-name" value={name} onChange={(event) => setName(event.target.value)} placeholder={t("create.namePlaceholder")} autoFocus required />
         </div>
         <div className="field">
-          <label>Layout pagina</label>
+          <label>{t("create.layout")}</label>
           <div className="grid-presets">
             {PRESETS.map((item) => (
               <button
@@ -55,51 +93,27 @@ export default function CreateModal({ onClose, onCreate }) {
               className={"grid-preset" + (preset === "custom" ? " active" : "")}
               onClick={() => setPreset("custom")}
             >
-              Custom
+              {t("create.custom")}
             </button>
           </div>
         </div>
         {preset === "custom" && (
           <div style={{ display: "flex", gap: 12 }}>
             <div className="field" style={{ flex: 1 }}>
-              <label htmlFor="binder-columns">Colonne</label>
+              <label htmlFor="binder-columns">{t("create.columns")}</label>
               <input id="binder-columns" type="number" min="1" max="10" value={customCols} onChange={(event) => setCustomCols(parseInt(event.target.value, 10) || 1)} />
             </div>
             <div className="field" style={{ flex: 1 }}>
-              <label htmlFor="binder-rows">Righe</label>
+              <label htmlFor="binder-rows">{t("create.rows")}</label>
               <input id="binder-rows" type="number" min="1" max="10" value={customRows} onChange={(event) => setCustomRows(parseInt(event.target.value, 10) || 1)} />
             </div>
           </div>
         )}
-        <div className="field">
-          <label>Colore Copertina</label>
-          <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "6px" }}>
-            {COLOR_PRESETS.map((item) => (
-              <button
-                type="button"
-                key={item.value}
-                className={"grid-preset" + (color === item.value ? " active" : "")}
-                style={{ display: "flex", alignItems: "center", gap: "6px", padding: "6px 10px" }}
-                onClick={() => setColor(item.value)}
-              >
-                <span
-                  style={{
-                    width: "10px",
-                    height: "10px",
-                    borderRadius: "50%",
-                    background: item.value,
-                    display: "inline-block",
-                    border: "1px solid rgba(255,255,255,0.1)",
-                  }}
-                />
-                {item.name}
-              </button>
-            ))}
-          </div>
-        </div>
+        <ColorField label={t("create.coverColor")} presets={COLOR_PRESETS} value={color} onChange={setColor} />
+        <ColorField label={t("create.pocketColor")} presets={POCKET_COLOR_PRESETS} value={pocketColor} onChange={setPocketColor} />
         <div className="modal-actions" style={{ marginTop: "24px" }}>
-          <button type="button" className="btn" onClick={onClose}>Annulla</button>
-          <button type="submit" className="btn btn-primary">Crea</button>
+          <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
+          <button type="submit" className="btn btn-primary" disabled={submitting}>{submitting ? t("create.creating") : t("create.submit")}</button>
         </div>
       </form>
     </div>

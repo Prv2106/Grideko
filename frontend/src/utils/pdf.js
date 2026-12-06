@@ -1,5 +1,6 @@
 import { cardPrice } from "./cards.js";
 import { computeCoveredCells, parseSlotInfo } from "./slots.js";
+import { t } from "../i18n/index.js";
 // Shared jsPDF helpers used by the binder PDF export.
 
 /** Draws the Grideko mark: an ivory 2x3 pocket grid with one highlighted red card. */
@@ -128,6 +129,8 @@ export async function buildBinderPdf({ binder, pages, libraryById, theme, pricin
   for (let i = 0; i < totalPages; i++) {
     const page = pages[i];
     onProgress(i + 1);
+    // Yield to the UI between pages so the progress bar paints and the window stays responsive.
+    await new Promise((resolve) => setTimeout(resolve, 0));
 
     if (i > 0) {
       doc.addPage();
@@ -168,7 +171,7 @@ export async function buildBinderPdf({ binder, pages, libraryById, theme, pricin
     }
     doc.setFontSize(8);
     doc.setFont("helvetica", "normal");
-    doc.text("Pagina " + (i + 1) + " di " + totalPages, pageWidth - 15, 11, { align: "right" });
+    doc.text(t("pdf.pageOf", { page: i + 1, total: totalPages }), pageWidth - 15, 11, { align: "right" });
 
     if (theme === "dark") {
       doc.setDrawColor(55, 65, 81);
@@ -186,7 +189,7 @@ export async function buildBinderPdf({ binder, pages, libraryById, theme, pricin
     }
     doc.setFontSize(9);
     doc.setFont("helvetica", "bold");
-    doc.text(`${binder.name.toUpperCase()}  •  PAGINA ${page.pageNumber}`, 15, 19.5);
+    doc.text(`${binder.name.toUpperCase()}  •  ${t("page.label", { number: page.pageNumber }).toUpperCase()}`, 15, 19.5);
 
     const totalPockets = cols * rows;
     const covered = computeCoveredCells(totalPockets, page.slots, cols, rows);
@@ -223,7 +226,7 @@ export async function buildBinderPdf({ binder, pages, libraryById, theme, pricin
           const img = await getImage(card.imagePath);
           doc.addImage(renderCardToCanvas(img, slotInfo, pwSpanned, phSpanned), "JPEG", x, y, pwSpanned, phSpanned);
         } catch (error) {
-          throw new Error(`Immagine non disponibile per "${card.name}": ${error.message}`);
+          throw new Error(t("pdf.imageUnavailable", { name: card.name, message: error.message }));
         }
 
         // Draw card border
@@ -256,7 +259,7 @@ export async function buildBinderPdf({ binder, pages, libraryById, theme, pricin
           doc.setFont("helvetica", "bold");
 
           const price = cardPrice(card);
-          const priceText = price !== null ? `${price.toFixed(2)} €` : "...";
+          const priceText = price !== null ? `${price.toFixed(2)} €` : t("price.none");
           const langText = card.language && card.language !== "-" ? card.language : "";
           const badgeText = langText ? `${langText}  •  ${priceText}` : priceText;
 
@@ -294,7 +297,7 @@ export async function buildBinderPdf({ binder, pages, libraryById, theme, pricin
 
     doc.setFontSize(7.5);
     doc.setFont("helvetica", "normal");
-    doc.text("Creato con Grideko", pageWidth / 2, pageHeight - 9, { align: "center" });
+    doc.text(t("pdf.createdWith"), pageWidth / 2, pageHeight - 9, { align: "center" });
   }
 
   return doc;

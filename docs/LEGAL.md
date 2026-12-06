@@ -18,6 +18,7 @@ L'attribuzione compare nella finestra di ricerca e in "Informazioni".
 - Niente scraping di siti web, né aggiramento di CAPTCHA o anti-bot.
 - Niente immagini di carte, loghi o font di terzi nel repository o nei pacchetti.
 - Le immagini scaricate restano sul computer dell'utente, per uso personale.
+- Eccezione: gli screenshot e la GIF del README mostrano alcune carte vere trovate con la ricerca in app, solo a scopo illustrativo e con il disclaimer di non affiliazione. Sono allegati GitHub (user-attachments), non file del repository. Se un titolare dei diritti lo chiede, vanno sostituiti con la demo a carte inventate (`scripts/demo-data.mjs` senza `--real`).
 - Nessuna telemetria: la rete si usa solo per ricerca e prezzi richiesti dall'utente.
 
 ## Monetizzazione futura

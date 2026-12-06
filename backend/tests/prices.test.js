@@ -22,11 +22,13 @@ async function binderWithCards(context, links) {
   return { binder, cards };
 }
 
-test("refreshes prices from every provider and leaves manual cards untouched", async () => {
+test("refreshes prices from every provider and skips local photos", async () => {
   const context = await createTestContext({
     fetchImpl: async (url) => {
-      if (url.includes("api.tcgdex.net/v2/en/cards/sv1-1")) return jsonResponse({ pricing: { cardmarket: { low: 1.234 } } });
+      if (url.includes("api.tcgdex.net/v2/en/cards/sv1-1")) return jsonResponse({ pricing: { cardmarket: { low: 0.1, trend: 1.234 } } });
       if (url.includes("api.tcgdex.net/v2/en/cards/sv1-2")) return jsonResponse({ id: "sv1-2" });
+      // Japanese sets exist only in the /ja catalog.
+      if (url.includes("api.tcgdex.net/v2/ja/cards/SV2a-006")) return jsonResponse({ pricing: { cardmarket: { low: 0.1, trend: 0.49 } } });
       if (url.includes("scryfall.com/cards/collection")) return jsonResponse({ data: [{ id: "mtg-1", prices: { eur: "0.50" } }] });
       if (url.includes("ygoprodeck.com")) return jsonResponse({ data: [{ id: 46986414, card_prices: [{ cardmarket_price: "2.10" }] }] });
       throw new Error(`Unexpected URL: ${url}`);
@@ -38,11 +40,12 @@ test("refreshes prices from every provider and leaves manual cards untouched", a
       { game: "pokemon", externalId: "sv1-2" },
       { game: "mtg", externalId: "mtg-1" },
       { game: "yugioh", externalId: "46986414" },
-      { lowPrice: 9 },
+      null,
+      { game: "pokemon", externalId: "SV2a-006", language: "JA" },
     ]);
     const result = await context.json(`/api/binders/${binder.id}/refresh-prices`, "POST", {});
     assert.equal(result.status, 200, result.text);
-    assert.deepEqual(result.body, { updated: 3, missing: 1, unlinked: 1 });
+    assert.deepEqual(result.body, { updated: 4, missing: 1, unlinked: 1 });
 
     const library = new Map((await context.request("/api/state")).body.library.map((card) => [card.id, card]));
     assert.equal(library.get(cards[0].id).lowPrice, 1.23);
@@ -51,7 +54,8 @@ test("refreshes prices from every provider and leaves manual cards untouched", a
     assert.equal(library.get(cards[1].id).lowPrice, null);
     assert.equal(library.get(cards[2].id).lowPrice, 0.5);
     assert.equal(library.get(cards[3].id).lowPrice, 2.1);
-    assert.equal(library.get(cards[4].id).lowPrice, 9);
+    assert.equal(library.get(cards[4].id).lowPrice, null);
+    assert.equal(library.get(cards[5].id).lowPrice, 0.49);
   } finally {
     await context.close();
   }

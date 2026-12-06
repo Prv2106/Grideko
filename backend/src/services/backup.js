@@ -7,6 +7,9 @@ import multer from "multer";
 import { HttpError, assertRequest, wrap } from "../http.js";
 import { normalizeState, serializeState, writeJsonAtomic } from "../db.js";
 import { collectSlotCardIds } from "../validation.js";
+import { assertImageBuffer, writeBuffer } from "../media.js";
+
+const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
 
 const MAX_ZIP_ENTRIES = 20000;
 const MAX_UNCOMPRESSED_BYTES = 1024 * 1024 * 1024;
@@ -32,7 +35,9 @@ function selectedProjection(state, binderIds) {
   const library = state.library.filter((card) => cardIds.has(card.id));
   const folderIds = collectReferencedFolderIds(library);
   const folders = state.folders.filter((folder) => folderIds.has(folder.id));
-  return { binders, library, folders, recentlyDeleted: [] };
+  const shelfIds = new Set(binders.map((binder) => binder.shelfId));
+  const shelves = state.shelves.filter((shelf) => shelfIds.has(shelf.id));
+  return { binders, library, folders, shelves, recentlyDeleted: [] };
 }
 
 function readBackup(buffer, maxBackupBytes) {
@@ -70,7 +75,11 @@ function assertBackupShape(db) {
   }
   for (const card of db.library) {
     assertRequest(typeof card.id === "string" && typeof card.name === "string", "Backup contains an invalid card");
-    assertRequest(typeof card.imagePath === "string", `Card "${card.name}" has no image path`);
+    // Remote image paths would let a crafted backup make the app contact arbitrary hosts.
+    assertRequest(
+      typeof card.imagePath === "string" && card.imagePath.startsWith("/media/"),
+      `Card "${card.name}" has an invalid image path`
+    );
   }
   for (const folder of db.folders) {
     assertRequest(typeof folder.id === "string" && typeof folder.name === "string", "Backup contains an invalid folder");
@@ -208,6 +217,23 @@ export function createBackupService({ store, config }) {
       next.folders.push({ ...folder, id: newId });
     }
 
+    // Shelves merge by name like folders; old backups get the default shelf from normalizeState.
+    const shelfIdMap = new Map();
+    const existingShelvesByName = new Map(current.shelves.map((shelf) => [shelf.name.toLowerCase(), shelf.id]));
+    const importedBinders = importType === "all" ? [...bindersToImport, ...importedDb.recentlyDeleted] : bindersToImport;
+    const usedShelfIds = new Set(importedBinders.map((binder) => binder.shelfId));
+    for (const shelf of importedDb.shelves.filter((item) => usedShelfIds.has(item.id))) {
+      const existingId = existingShelvesByName.get(shelf.name.toLowerCase());
+      if (existingId) {
+        shelfIdMap.set(shelf.id, existingId);
+        continue;
+      }
+      const newId = randomUUID();
+      shelfIdMap.set(shelf.id, newId);
+      existingShelvesByName.set(shelf.name.toLowerCase(), newId);
+      next.shelves.push({ ...shelf, id: newId });
+    }
+
     const cardIdMap = new Map();
     const extractedMedia = new Set();
     for (const card of cardsToImport) {
@@ -216,24 +242,25 @@ export function createBackupService({ store, config }) {
       cardIdMap.set(card.id, newCard.id);
       newCard.folderId = card.folderId ? folderIdMap.get(card.folderId) ?? null : null;
 
-      if (card.imagePath.startsWith("/media/")) {
-        const filename = path.basename(card.imagePath);
-        const entry = zip.getEntry(`media/${filename}`);
-        if (!entry) throw new HttpError(400, `Backup is missing media file: ${filename}`);
-        const destination = path.join(config.mediaDir, filename);
-        if (!extractedMedia.has(filename) && !fs.existsSync(destination)) {
-          const temporary = `${destination}.${randomUUID()}.tmp`;
-          fs.writeFileSync(temporary, entry.getData());
-          fs.renameSync(temporary, destination);
-        }
-        extractedMedia.add(filename);
+      const filename = path.basename(card.imagePath);
+      const entry = zip.getEntry(`media/${filename}`);
+      if (!entry) throw new HttpError(400, `Backup is missing media file: ${filename}`);
+      const destination = path.join(config.mediaDir, filename);
+      if (!extractedMedia.has(filename) && !fs.existsSync(destination)) {
+        // Media is served same-origin with the UI: only real images with image extensions.
+        assertRequest(IMAGE_EXTENSIONS.has(path.extname(filename).toLowerCase()), `Backup media is not an image: ${filename}`);
+        const data = entry.getData();
+        assertImageBuffer(data);
+        writeBuffer(config.mediaDir, filename, data);
       }
+      extractedMedia.add(filename);
       next.library.push(newCard);
     }
 
     const mapBinder = (binder) => {
       const newBinder = structuredClone(binder);
       newBinder.id = randomUUID();
+      newBinder.shelfId = shelfIdMap.get(binder.shelfId);
       newBinder.pages = binder.pages.map((page) => {
         const slots = {};
         for (const [slotIndex, value] of Object.entries(page.slots ?? {})) {
@@ -254,7 +281,7 @@ export function createBackupService({ store, config }) {
 
     // A full backup also preserves soft-deleted binders; selective imports do not.
     if (importType === "all") {
-      for (const binder of importedDb.recentlyDeleted ?? []) next.recentlyDeleted.push(mapBinder(binder));
+      for (const binder of importedDb.recentlyDeleted) next.recentlyDeleted.push(mapBinder(binder));
     }
 
     writeJsonAtomic(config.undoFile, current);

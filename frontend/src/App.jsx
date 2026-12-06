@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from "react";
 import { api } from "./api/client.js";
 import PagePanel from "./components/PagePanel.jsx";
 import CreateModal from "./components/CreateModal.jsx";
@@ -6,44 +6,52 @@ import PocketModal from "./components/PocketModal.jsx";
 import SearchModal from "./components/modals/SearchModal.jsx";
 import AboutModal from "./components/modals/AboutModal.jsx";
 import EditCardModal from "./components/modals/EditCardModal.jsx";
-import { COLOR_PRESETS } from "./data/color-presets.js";
-import { cardPrice, isValidHttpUrl, sumCardPrices } from "./utils/cards.js";
+import LibrarySidebar from "./components/LibrarySidebar.jsx";
+import LibraryModal from "./components/LibraryModal.jsx";
+import Shelf from "./components/Shelf.jsx";
+import SettingsModal from "./components/SettingsModal.jsx";
+import BinderList from "./components/BinderList.jsx";
+import { useStoredFlag } from "./hooks/useStoredFlag.js";
+import { useEvent } from "./hooks/useEvent.js";
+import { COLOR_PRESETS, POCKET_COLOR_PRESETS } from "./data/color-presets.js";
+import { afterNextPaint, decodeImages, pageThumbUrls } from "./utils/preload.js";
+import { cardSearchUrl, formatEuro, isOnlineCard, isValidHttpUrl, onlineKey, sumCardPrices } from "./utils/cards.js";
 import {
   IconChevL,
   IconChevR,
-  IconCopy,
   IconDownload,
-  IconEdit,
-  IconFolder,
-  IconFolderOpen,
-  IconGlobe,
-  IconLibrary,
-  IconMoon,
   IconPalette,
   IconPlus,
   IconRefresh,
-  IconRestore,
-  IconSearch,
+  IconSettings,
   IconShare,
-  IconSun,
-  IconTrash,
+  IconShelf,
   IconUndo,
   IconUpload,
   IconZoom,
 } from "./components/icons.jsx";
 import { parseSlotInfo } from "./utils/slots.js";
 import { buildBinderPdf } from "./utils/pdf.js";
-import { sortCards } from "./utils/sort.js";
+import { uploadFolderId } from "./utils/sort.js";
 import { downloadBlob } from "./utils/download.js";
+import { fitZoom } from "./utils/zoom.js";
+import { getLanguage, t } from "./i18n/index.js";
+
+// Folder that receives images pasted from the clipboard.
+
 
 // ===== Main App =====
 export default function App() {
   const [binders, setBindersState] = useState([]);
   const [library, setLibrary] = useState([]);
   const [activeId, setActiveId] = useState(null);
+  const [shelfOnStart, setShelfOnStart] = useStoredFlag("grideko.shelfOnStart", true);
+  const [animations, setAnimations] = useStoredFlag("grideko.animations", true);
+  const [showShelf, setShowShelf] = useState(shelfOnStart);
   const [pageIdx, setPageIdx] = useState(0);
   const [flipState, setFlipState] = useState({
     isFlipping: false,
+    running: false,
     direction: null,
     oldLeftPage: null,
     oldRightPage: null,
@@ -51,6 +59,10 @@ export default function App() {
     newRightPage: null,
   });
   const [showModal, setShowModal] = useState(false);
+  // Shelf that receives the binder being created; null means the first shelf.
+  const [newBinderShelfId, setNewBinderShelfId] = useState(null);
+  const [shelves, setShelves] = useState([]);
+  const [showSettings, setShowSettings] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
   const [pdfState, setPdfState] = useState({
     isGenerating: false,
@@ -61,8 +73,9 @@ export default function App() {
   const [zoom, setZoom] = useState(1.0);
   const [activePopover, setActivePopover] = useState(null); // 'zoom' | 'color' | null
   const [selectedPocket, setSelectedPocket] = useState(null);
-  const [showLeftSidebar, setShowLeftSidebar] = useState(true);
-  const [showRightSidebar, setShowRightSidebar] = useState(true);
+  // Both side panels start minimized so the open binder gets the whole window.
+  const [showLeftSidebar, setShowLeftSidebar] = useState(false);
+  const [showRightSidebar, setShowRightSidebar] = useState(false);
   const [recentlyDeleted, setRecentlyDeleted] = useState([]);
   const [deletedPagesStack, setDeletedPagesStack] = useState([]);
   const [theme, setTheme] = useState(() => localStorage.getItem("theme") || "dark");
@@ -72,24 +85,23 @@ export default function App() {
   const [folders, setFolders] = useState([]);
   const [showLibraryModal, setShowLibraryModal] = useState(false);
   const [selectedSidebarFolder, setSelectedSidebarFolder] = useState("all");
-  const [sidebarSearchQuery, setSidebarSearchQuery] = useState("");
   const [selectedModalFolder, setSelectedModalFolder] = useState("all");
-  const [librarySearchQuery, setLibrarySearchQuery] = useState("");
-  const [selectedCardsInModal, setSelectedCardsInModal] = useState(new Set());
+  // Empty pocket being filled from the library picker: { pageId, pageNum, slotIdx }.
+  const [pickTarget, setPickTarget] = useState(null);
   const [editingCard, setEditingCard] = useState(null);
   const [editingCardForm, setEditingCardForm] = useState({ name: "", language: "-", cardUrl: "", lowPrice: null, condition: "-", description: "", folderId: null, imagePath: "" });
   const [isSavingCard, setIsSavingCard] = useState(false);
   const [dragOverDetail, setDragOverDetail] = useState(false);
   const [showSearchModal, setShowSearchModal] = useState(false);
-  const [linkingCard, setLinkingCard] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchGame, setSearchGame] = useState("pokemon");
-  const [searchLanguage, setSearchLanguage] = useState("it");
+  const [searchLanguage, setSearchLanguage] = useState(getLanguage);
   const [refreshingPrices, setRefreshingPrices] = useState(false);
   const [searchResults, setSearchResults] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState("");
   const [downloadingIds, setDownloadingIds] = useState(new Set());
+  const [exporting, setExporting] = useState(false);
   const [loadError, setLoadError] = useState(null);
 
   // Selective Export/Import & Undo Banner states
@@ -105,20 +117,20 @@ export default function App() {
   const [showUndoBanner, setShowUndoBanner] = useState(false);
   const [undoDetails, setUndoDetails] = useState(null);
 
-  const addedCardIds = useMemo(() => {
-    return new Set(library.map((card) => card.externalId ? `${card.game}:${card.externalId}` : card.id).filter(Boolean));
-  }, [library]);
+  const addedCardIds = useMemo(
+    () => new Set(library.filter((card) => card.externalId).map(onlineKey)),
+    [library]
+  );
   const libraryById = useMemo(() => new Map(library.map((card) => [card.id, card])), [library]);
 
 
 
 
-  const fileRef = useRef(null);
-  const modalFileRef = useRef(null);
   const detailFileRef = useRef(null);
-  const backupFileRef = useRef(null);
   const bindersRef = useRef([]);
   const toastCounterRef = useRef(0);
+  const glowRef = useRef(null);
+  const workspaceBodyRef = useRef(null);
   const slotsSaveChain = useRef(Promise.resolve());
 
   // Keeps refs and state aligned so rapid slot edits never read stale binders.
@@ -130,6 +142,17 @@ export default function App() {
     setBindersState(next);
   }, []);
 
+  // Merges server responses into local state instead of refetching /api/state.
+  // New cards go first, matching the server's newest-first order.
+  const upsertCards = useCallback((cards) => {
+    const list = Array.isArray(cards) ? cards : [cards];
+    setLibrary((previous) => {
+      const byId = new Map(list.map((card) => [card.id, card]));
+      const known = new Set(previous.map((card) => card.id));
+      return [...list.filter((card) => !known.has(card.id)), ...previous.map((card) => byId.get(card.id) ?? card)];
+    });
+  }, []);
+
   const reload = useCallback(async (selectId) => {
     try {
       const data = await api.getState();
@@ -137,6 +160,7 @@ export default function App() {
       setLibrary(data.library ?? []);
       setRecentlyDeleted(data.recentlyDeleted ?? []);
       setFolders(data.folders ?? []);
+      setShelves(data.shelves);
       setLoadError(null);
       if (selectId) {
         setActiveId(selectId);
@@ -160,22 +184,24 @@ export default function App() {
   }, [reload]);
 
   // Toast notifications
-  const pushToast = useCallback((message, type = "info") => {
+  // Errors stay until dismissed; toasts with an action (e.g. "Annulla") last longer.
+  const pushToast = useCallback((message, type = "info", action = null) => {
     toastCounterRef.current += 1;
     const id = toastCounterRef.current;
-    setToasts((previous) => [...previous, { id, message, type }]);
+    setToasts((previous) => [...previous, { id, message, type, action }]);
+    if (type === "error") return;
     setTimeout(() => {
       setToasts((previous) => previous.filter((toast) => toast.id !== id));
-    }, 3200);
+    }, action ? 6000 : 3200);
   }, []);
 
   const dismissToast = useCallback((id) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
+    setToasts((prev) => prev.filter((toast) => toast.id !== id));
   }, []);
 
   // Promise-based confirm dialog (replaces native confirm())
   const [confirmDialog, setConfirmDialog] = useState(null);
-  const confirmAction = useCallback((message, confirmLabel = "Conferma") => {
+  const confirmAction = useCallback((message, confirmLabel = t("common.confirm")) => {
     return new Promise((resolve) => {
       setConfirmDialog({ message, confirmLabel, resolve });
     });
@@ -194,19 +220,25 @@ export default function App() {
   keyboardActionsRef.current = {
     handleNextPage,
     handlePrevPage,
-    showSearchModal,
-    showLibraryModal,
+    showShelf,
+    anyModalOpen: Boolean(
+      showSearchModal || showLibraryModal || pickTarget || selectedPocket || editingCard || showModal ||
+      showAbout || showExportModal || showImportPreviewModal || showSettings
+    ),
     confirmDialog,
     promptDialog,
     setConfirmDialog,
     setPromptDialog,
     setShowSearchModal,
-    setLinkingCard,
     setSelectedPocket,
+    setPickTarget,
+    setShowLibraryModal,
+    setShowAbout,
     setEditingCard,
     setShowModal,
     setShowExportModal,
     setShowImportPreviewModal,
+    setShowSettings,
     setActivePopover,
   };
   useEffect(() => {
@@ -231,20 +263,21 @@ export default function App() {
           return;
         }
         actions.setShowSearchModal(false);
-        actions.setLinkingCard(null);
         actions.setSelectedPocket(null);
+        actions.setPickTarget(null);
+        actions.setShowLibraryModal(false);
+        actions.setShowAbout(false);
         actions.setEditingCard(null);
         actions.setShowModal(false);
         actions.setShowExportModal(false);
         actions.setShowImportPreviewModal(false);
+        actions.setShowSettings(false);
         actions.setActivePopover(null);
       }
-      if (isTyping) return;
-      if (event.key === "ArrowLeft" && !actions.showSearchModal && !actions.showLibraryModal) {
-        actions.handlePrevPage();
-      } else if (event.key === "ArrowRight" && !actions.showSearchModal && !actions.showLibraryModal) {
-        actions.handleNextPage();
-      }
+      // Page flips only when no dialog is open: arrows inside dialogs belong to the dialog.
+      if (isTyping || actions.showShelf || actions.anyModalOpen || actions.confirmDialog || actions.promptDialog) return;
+      if (event.key === "ArrowLeft") actions.handlePrevPage();
+      else if (event.key === "ArrowRight") actions.handleNextPage();
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
@@ -283,8 +316,9 @@ export default function App() {
       pointerY = event.clientY;
       if (frame) return;
       frame = requestAnimationFrame(() => {
-        document.documentElement.style.setProperty("--mouse-x", `${pointerX}px`);
-        document.documentElement.style.setProperty("--mouse-y", `${pointerY}px`);
+        // Scoped to the glow element: setting it on <html> restyled the whole document.
+        glowRef.current?.style.setProperty("--mouse-x", `${pointerX}px`);
+        glowRef.current?.style.setProperty("--mouse-y", `${pointerY}px`);
         frame = 0;
       });
     }
@@ -296,6 +330,14 @@ export default function App() {
   }, []);
 
   // Global paste handler
+  const clippingsFolderId = useEvent(async () => {
+    const existing = folders.find((folder) => folder.name.toLowerCase() === t("folder.clippings").toLowerCase());
+    if (existing) return existing.id;
+    const created = await api.createFolder(t("folder.clippings"));
+    setFolders((previous) => [...previous, created]);
+    return created.id;
+  });
+
   useEffect(() => {
     async function onPaste(e) {
       const items = e.clipboardData?.items;
@@ -310,49 +352,45 @@ export default function App() {
             try {
               const updatedCard = await api.updateCardImage(editingCard.id, file);
               setEditingCardForm(prev => ({ ...prev, imagePath: updatedCard.imagePath }));
-              await reload();
+              upsertCards(updatedCard);
             } catch (err) {
               console.error(err);
-              pushToast("Errore nella sostituzione dell'immagine da appunti", "error");
+              pushToast(t("err.pasteImage"), "error");
             } finally {
               setIsSavingCard(false);
             }
             break;
           }
 
-          const reader = new FileReader();
-          reader.onload = async (event) => {
-            const activeFolderId = showLibraryModal
-              ? (selectedModalFolder !== "all" && selectedModalFolder !== "none" ? selectedModalFolder : null)
-              : (selectedSidebarFolder !== "all" && selectedSidebarFolder !== "none" ? selectedSidebarFolder : null);
-            try {
-              await api.pasteImage(event.target.result, "Carta Incollata", activeFolderId);
-              await reload();
-            } catch (error) {
-              pushToast("Errore nel salvataggio dell'immagine: " + error.message, "error");
-            }
-          };
-          reader.onerror = () => pushToast("Impossibile leggere l'immagine dagli appunti", "error");
-          reader.readAsDataURL(file);
+          // Pasted images carry no link: they are filed in the clippings folder.
+          try {
+            const named = new File([file], t("app.pastedCard") + (file.name.match(/\.\w+$/)?.[0] ?? ".png"), { type: file.type });
+            upsertCards(await api.uploadFile(named, await clippingsFolderId()));
+          } catch (error) {
+            pushToast(t("err.saveImage", { message: error.message }), "error");
+          }
           break;
         }
       }
     }
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
-  }, [reload, showLibraryModal, selectedModalFolder, selectedSidebarFolder, editingCard, pushToast]);
+  }, [upsertCards, clippingsFolderId, editingCard, pushToast]);
 
-  const handleSearchOnline = async (event, overrideQuery) => {
-    if (event) event.preventDefault();
-    const query = (overrideQuery || searchQuery).trim();
-    if (!query) return;
+  const handleSearchOnline = async ({ set = "", number = "" } = {}, overrideQuery) => {
+    const query = (overrideQuery ?? searchQuery).trim();
+    if (!query && !set) return;
     setSearchLoading(true);
     setSearchError("");
     setSearchResults([]);
     try {
-      const payload = await api.searchCards(searchGame, query, searchLanguage);
-      setSearchResults(payload.data ?? []);
-      if ((payload.data ?? []).length === 0) setSearchError("Nessuna carta trovata con questi criteri.");
+      const payload = await api.searchCards({ game: searchGame, q: query, set, number, lang: searchLanguage });
+      setSearchResults(payload.data);
+      if (payload.data.length === 0) {
+        setSearchError(payload.withoutImage > 0
+          ? t("search.withoutImage", { count: payload.withoutImage })
+          : t("search.noResults"));
+      }
     } catch (error) {
       console.error(error);
       setSearchError(error.message);
@@ -372,23 +410,20 @@ export default function App() {
     });
     
     try {
-      const activeFolderId = showLibraryModal
-        ? (selectedModalFolder !== "all" && selectedModalFolder !== "none" ? selectedModalFolder : null)
-        : (selectedSidebarFolder !== "all" && selectedSidebarFolder !== "none" ? selectedSidebarFolder : null);
-
-      await api.addOnlineCard({
+      const created = await api.addOnlineCard({
         game: onlineCard.game,
         externalId: onlineCard.externalId,
         language: onlineCard.language,
         imageUrl: onlineCard.imageUrl,
         name: onlineCard.name,
-        cardUrl: onlineCard.cardUrl,
-        folderId: activeFolderId,
+        cardUrl: cardSearchUrl(onlineCard),
+        folderId: resolveUploadFolder(),
       });
-      await reload();
+      upsertCards(created);
+      if (pickTarget) placeInPocket(created);
     } catch (err) {
       console.error(err);
-      pushToast("Errore durante l'aggiunta della carta: " + err.message, "error");
+      pushToast(t("err.addCard", { message: err.message }), "error");
     } finally {
       setDownloadingIds(prev => {
         const next = new Set(prev);
@@ -398,33 +433,23 @@ export default function App() {
     }
   };
 
-  const openLinkSearch = () => {
-    setLinkingCard(editingCard);
-    setSearchQuery(editingCard.name);
+  const closeSearch = () => setShowSearchModal(false);
+
+  function openPickerSearch(query) {
+    const name = query.trim();
+    setSearchQuery(name);
     setShowSearchModal(true);
-    handleSearchOnline(null, editingCard.name);
-  };
+    if (name) handleSearchOnline({}, name);
+  }
 
-  const closeSearch = () => {
+  // Fills the pocket chosen in the picker and closes picker and search.
+  function placeInPocket(card) {
+    const target = pickTarget;
+    handleUpdateSlots(target.pageId, (slots) => ({ ...slots, [target.slotIdx]: card.id }));
+    setPickTarget(null);
     setShowSearchModal(false);
-    setLinkingCard(null);
-  };
-
-  const handleLinkOnlineCard = async (onlineCard) => {
-    try {
-      const updated = await api.linkCard(linkingCard.id, {
-        game: onlineCard.game,
-        externalId: onlineCard.externalId,
-        language: onlineCard.language,
-      });
-      setEditingCard(updated);
-      closeSearch();
-      await reload();
-      pushToast(`"${updated.name}" collegata a ${onlineCard.name}: il prezzo si aggiornerà con "Aggiorna Prezzi".`, "success");
-    } catch (error) {
-      pushToast("Errore durante il collegamento: " + error.message, "error");
-    }
-  };
+    pushToast(t("app.placed", { name: card.name, page: target.pageNum }), "success");
+  }
 
   const binder = binders.find((b) => b.id === activeId) || null;
   const pages = binder?.pages || [];
@@ -436,12 +461,12 @@ export default function App() {
       const result = await api.refreshPrices(binder.id);
       await reload();
       setPricingActive(true);
-      const parts = [`${result.updated} prezzi aggiornati`];
-      if (result.missing > 0) parts.push(`${result.missing} senza prezzo disponibile`);
-      if (result.unlinked > 0) parts.push(`${result.unlinked} con prezzo manuale`);
+      const parts = [t("prices.updated", { count: result.updated })];
+      if (result.missing > 0) parts.push(t("prices.missing", { count: result.missing }));
+      if (result.unlinked > 0) parts.push(t("prices.manual", { count: result.unlinked }));
       pushToast(parts.join(", ") + ".", result.updated > 0 ? "success" : "warning");
     } catch (error) {
-      pushToast("Aggiornamento prezzi non riuscito: " + error.message, "error");
+      pushToast(t("err.refreshPrices", { message: error.message }), "error");
     } finally {
       setRefreshingPrices(false);
     }
@@ -463,57 +488,48 @@ export default function App() {
     ? (flipState.direction === 'next' ? flipState.newRightPage : flipState.oldRightPage)
     : rightPage;
 
-  function handleNextPage() {
-    if (pageIdx + 1 >= totalSpreads || flipState.isFlipping) return;
-
-    const oldLeft = leftPage;
-    const oldRight = rightPage;
-    const nextIdx = pageIdx + 1;
-    const nextLeftIdx = 2 * nextIdx - 1;
-    const newLeft = nextLeftIdx >= 0 ? pages[nextLeftIdx] : null;
-    const newRight = pages[2 * nextIdx] || null;
-
-    setFlipState({
+  // Two-phase page turn: mount the turning page paused, decode the incoming
+  // thumbnails and let the browser paint, then run the CSS animation. Mounting,
+  // rasterizing and decoding on the animation's first frame is what made it stutter.
+  async function flipPage(direction) {
+    const nextIdx = pageIdx + (direction === "next" ? 1 : -1);
+    if (nextIdx < 0 || nextIdx >= totalSpreads || flipState.isFlipping) return;
+    if (!animations) {
+      setPageIdx(nextIdx);
+      return;
+    }
+    const newLeftIdx = 2 * nextIdx - 1;
+    const turn = {
       isFlipping: true,
-      direction: 'next',
-      oldLeftPage: oldLeft,
-      oldRightPage: oldRight,
-      newLeftPage: newLeft,
-      newRightPage: newRight,
-    });
-
+      running: false,
+      direction,
+      oldLeftPage: leftPage,
+      oldRightPage: rightPage,
+      newLeftPage: newLeftIdx >= 0 ? pages[newLeftIdx] : null,
+      newRightPage: pages[2 * nextIdx] || null,
+    };
+    setFlipState(turn);
     setPageIdx(nextIdx);
+    await decodeImages(pageThumbUrls([turn.newLeftPage, turn.newRightPage], libraryById), 150);
+    await afterNextPaint();
+    setFlipState((previous) => (previous === turn ? { ...turn, running: true } : previous));
+  }
 
-    setTimeout(() => {
-      setFlipState(prev => ({ ...prev, isFlipping: false }));
-    }, 600);
-  };
+  function handleFlipEnd(event) {
+    // Ignore the shine animation bubbling up from the page sides.
+    if (event.target === event.currentTarget) setFlipState((previous) => ({ ...previous, isFlipping: false, running: false }));
+  }
 
-  function handlePrevPage() {
-    if (pageIdx <= 0 || flipState.isFlipping) return;
+  function handleNextPage() { flipPage("next"); }
+  function handlePrevPage() { flipPage("prev"); }
 
-    const oldLeft = leftPage;
-    const oldRight = rightPage;
-    const prevIdx = pageIdx - 1;
-    const prevLeftIdx = 2 * prevIdx - 1;
-    const newLeft = prevLeftIdx >= 0 ? pages[prevLeftIdx] : null;
-    const newRight = pages[2 * prevIdx] || null;
-
-    setFlipState({
-      isFlipping: true,
-      direction: 'prev',
-      oldLeftPage: oldLeft,
-      oldRightPage: oldRight,
-      newLeftPage: newLeft,
-      newRightPage: newRight,
-    });
-
-    setPageIdx(prevIdx);
-
-    setTimeout(() => {
-      setFlipState(prev => ({ ...prev, isFlipping: false }));
-    }, 600);
-  };
+  // Warm the decoded-image cache for the neighbouring spreads while idle.
+  useEffect(() => {
+    if (!binder || flipState.isFlipping) return;
+    const neighbours = [2 * pageIdx - 3, 2 * pageIdx - 2, 2 * pageIdx + 1, 2 * pageIdx + 2].map((index) => pages[index]);
+    const handle = requestIdleCallback(() => decodeImages(pageThumbUrls(neighbours, libraryById), 2000));
+    return () => cancelIdleCallback(handle);
+  }, [binder, pages, pageIdx, libraryById, flipState.isFlipping]);
 
   const renderPageOrPlaceholder = (page, isRightPlaceholder = false) => {
     if (page) {
@@ -522,16 +538,14 @@ export default function App() {
           binder={binder}
           page={page}
           libraryById={libraryById}
-          onUpdateSlots={handleUpdateSlots}
-          onUpdateSlotsBatch={handleUpdateSlotsBatch}
-          onDeletePage={handleDeletePage}
-          onDragStart={onPocketDragStart}
+          onUpdateSlots={stable.updateSlots}
+          onUpdateSlotsBatch={stable.updateSlotsBatch}
+          onDeletePage={stable.deletePage}
+          onDragStart={stable.pocketDragStart}
           showDelete={pages.length > 1 && !pdfState.isGenerating}
-          onPocketClick={(slotIdx) => {
-            if (pdfState.isGenerating) return;
-            setSelectedPocket({ pageId: page.id, pageNum: page.pageNumber, slotIdx });
-          }}
-          onPocketDoubleClick={handleEditCardDetails}
+          onPocketClick={stable.pocketClick}
+          onPocketDoubleClick={stable.editCard}
+          onRemoveCard={stable.removeCard}
           pricingActive={pricingActive}
         />
       );
@@ -541,7 +555,7 @@ export default function App() {
           <div className="page-placeholder inside-cover">
             {!pdfState.isGenerating && (
               <button className="btn" onClick={handleAddPage}>
-                <IconPlus /> Nuova Pagina
+                <IconPlus /> {t("app.newPage")}
               </button>
             )}
           </div>
@@ -572,7 +586,7 @@ export default function App() {
       doc.save(`${safeName}-Grideko.pdf`);
     } catch (err) {
       console.error("PDF generation failed:", err);
-      pushToast("Errore nella creazione del PDF: " + err.message, "error");
+      pushToast(t("err.pdf", { message: err.message }), "error");
     } finally {
       setPdfState({
         isGenerating: false,
@@ -583,30 +597,34 @@ export default function App() {
   };
 
   // --- Handlers ---
-  async function handleCreateBinder(name, rows, cols, color) {
+  function openCreateBinder(shelfId = null) {
+    setNewBinderShelfId(shelfId);
+    setShowModal(true);
+  }
+
+  async function handleCreateBinder(name, rows, cols, color, pocketColor) {
     try {
-      const created = await api.createBinder(name, rows, cols, color);
-      setActiveId(created.id);
-      setPageIdx(0);
+      const created = await api.createBinder(name, rows, cols, color, pocketColor, newBinderShelfId);
+      openBinder(created.id);
       await reload(created.id);
       setShowModal(false);
     } catch (error) {
-      pushToast("Errore nella creazione del raccoglitore: " + error.message, "error");
+      pushToast(t("err.createBinder", { message: error.message }), "error");
     }
   }
 
-  async function handleUpdateBinderColor(binderId, color) {
+  async function handleUpdateBinderColor(update) {
     try {
-      const updated = await api.updateBinderColor(binderId, color);
-      setBinders((previous) => previous.map((item) => (item.id === binderId ? updated : item)));
+      const updated = await update;
+      setBinders((previous) => previous.map((item) => (item.id === updated.id ? updated : item)));
     } catch (error) {
-      pushToast("Errore nell'aggiornamento del colore: " + error.message, "error");
+      pushToast(t("err.color", { message: error.message }), "error");
     }
   }
 
   async function handleDeleteBinder(id) {
     const target = bindersRef.current.find((item) => item.id === id);
-    const confirmed = await confirmAction(`Sei sicuro di voler eliminare il raccoglitore "${target?.name || ""}"? Potrai ripristinarlo dalla sezione "Eliminati di Recente".`, "Elimina");
+    const confirmed = await confirmAction(t("confirm.deleteBinder", { name: target?.name || "" }), t("common.delete"));
     if (!confirmed) return;
     try {
       await api.deleteBinder(id);
@@ -615,41 +633,88 @@ export default function App() {
         setPageIdx(0);
       }
       await reload();
-      pushToast("Raccoglitore eliminato", "success");
+      pushToast(t("toast.binderDeleted"), "success");
     } catch (error) {
-      pushToast("Errore nell'eliminazione del raccoglitore: " + error.message, "error");
+      pushToast(t("err.deleteBinder", { message: error.message }), "error");
     }
   }
 
   async function handleRenameBinder(binder) {
-    const name = await promptText("Rinomina Raccoglitore", binder.name, "Nuovo nome");
+    const name = await promptText(t("prompt.renameBinder"), binder.name, t("prompt.newName"));
     if (!name || !name.trim() || name.trim() === binder.name) return;
     try {
       const updated = await api.renameBinder(binder.id, name.trim());
       setBinders((previous) => previous.map((item) => (item.id === binder.id ? updated : item)));
-      pushToast("Raccoglitore rinominato", "success");
+      pushToast(t("toast.binderRenamed"), "success");
     } catch (error) {
-      pushToast("Errore nel rinominare il raccoglitore: " + error.message, "error");
+      pushToast(t("err.renameBinder", { message: error.message }), "error");
     }
   }
 
   async function handleDuplicateBinder(binder) {
     try {
       const duplicate = await api.duplicateBinder(binder.id);
-      await reload(duplicate.id);
+      setBinders((previous) => [...previous, duplicate]);
+      setActiveId(duplicate.id);
       setPageIdx(0);
-      pushToast("Raccoglitore duplicato", "success");
+      pushToast(t("toast.binderDuplicated"), "success");
     } catch (error) {
-      pushToast("Errore nella duplicazione del raccoglitore: " + error.message, "error");
+      pushToast(t("err.duplicateBinder", { message: error.message }), "error");
+    }
+  }
+
+  async function handleAddShelf() {
+    const name = (await promptText(t("prompt.newShelf"), "", t("prompt.shelfPlaceholder")))?.trim();
+    if (!name) return;
+    try {
+      const created = await api.createShelf(name);
+      setShelves((previous) => [...previous, created]);
+    } catch (error) {
+      pushToast(t("err.createShelf", { message: error.message }), "error");
+    }
+  }
+
+  async function handleRenameShelf(shelf) {
+    const name = (await promptText(t("prompt.renameShelf"), shelf.name, t("prompt.newName")))?.trim();
+    if (!name || name === shelf.name) return;
+    try {
+      const renamed = await api.renameShelf(shelf.id, name);
+      setShelves((previous) => previous.map((item) => (item.id === renamed.id ? renamed : item)));
+    } catch (error) {
+      pushToast(t("err.renameShelf", { message: error.message }), "error");
+    }
+  }
+
+  async function handleDeleteShelf(shelf) {
+    const confirmed = await confirmAction(t("confirm.deleteShelf", { name: shelf.name }), t("common.delete"));
+    if (!confirmed) return;
+    try {
+      const result = await api.deleteShelf(shelf.id);
+      setShelves(result.shelves);
+      setBinders(result.binders);
+    } catch (error) {
+      pushToast(t("err.deleteShelf", { message: error.message }), "error");
+    }
+  }
+
+  async function handleMoveBinder(binderId, shelfId) {
+    try {
+      const moved = await api.moveBinderToShelf(binderId, shelfId);
+      setBinders((previous) => previous.map((item) => (item.id === moved.id ? moved : item)));
+    } catch (error) {
+      pushToast(t("err.moveBinder", { message: error.message }), "error");
     }
   }
 
   async function handleRestoreBinder(id) {
     try {
       const restored = await api.restoreBinder(id);
-      await reload(restored.id);
+      setRecentlyDeleted((previous) => previous.filter((item) => item.id !== id));
+      setBinders((previous) => [...previous, restored]);
+      setActiveId(restored.id);
+      setPageIdx(0);
     } catch (error) {
-      pushToast("Errore nel ripristino del raccoglitore: " + error.message, "error");
+      pushToast(t("err.restoreBinder", { message: error.message }), "error");
     }
   }
 
@@ -658,7 +723,7 @@ export default function App() {
       await api.permanentlyDeleteBinder(id);
       await reload();
     } catch (error) {
-      pushToast("Errore nell'eliminazione definitiva: " + error.message, "error");
+      pushToast(t("err.deleteForever", { message: error.message }), "error");
     }
   }
 
@@ -669,9 +734,11 @@ export default function App() {
   }
 
   async function executeExportBackup() {
+    if (exporting) return;
+    setExporting(true);
     try {
       if (exportType === "selected" && selectedExportBinders.size === 0) {
-        pushToast("Seleziona almeno un album da esportare.", "error");
+        pushToast(t("export.noneSelected"), "error");
         return;
       }
       const blob = await api.exportBackup(
@@ -680,7 +747,9 @@ export default function App() {
       downloadBlob(blob, `tcg_binder_backup_${new Date().toISOString().slice(0, 10)}.zip`);
       setShowExportModal(false);
     } catch (error) {
-      pushToast("Errore durante l'esportazione del backup: " + error.message, "error");
+      pushToast(t("err.exportBackup", { message: error.message }), "error");
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -695,14 +764,14 @@ export default function App() {
       setImportType("all");
       setShowImportPreviewModal(true);
     } catch (error) {
-      pushToast("Errore durante l'analisi del file di backup: " + error.message, "error");
+      pushToast(t("err.readBackup", { message: error.message }), "error");
     }
   }
 
   async function executeImportBackup() {
     try {
       if (!importPreviewData?.importToken) {
-        pushToast("Anteprima di importazione non valida. Ricarica il file.", "error");
+        pushToast(t("import.invalidPreview"), "error");
         return;
       }
       const payload = {
@@ -719,19 +788,19 @@ export default function App() {
       setShowUndoBanner(true);
       await reload();
     } catch (error) {
-      pushToast("Errore durante l'importazione del backup: " + error.message, "error");
+      pushToast(t("err.importBackup", { message: error.message }), "error");
     }
   }
 
   async function handleUndoImport() {
     try {
       await api.undoImport();
-      pushToast("Importazione annullata con successo!", "success");
+      pushToast(t("import.undone"), "success");
       setShowUndoBanner(false);
       setUndoDetails(null);
       await reload();
     } catch (error) {
-      pushToast("Errore durante l'annullamento dell'importazione: " + error.message, "error");
+      pushToast(t("err.undoImport", { message: error.message }), "error");
     }
   }
 
@@ -739,16 +808,36 @@ export default function App() {
     try {
       await api.clearUndo();
     } catch (error) {
-      pushToast("Errore durante la rimozione del file di undo: " + error.message, "error");
+      pushToast(t("err.dismissUndo", { message: error.message }), "error");
     }
     setShowUndoBanner(false);
     setUndoDetails(null);
   }
 
-  function toggleTheme() {
-    const next = theme === "dark" ? "light" : "dark";
+  function changeTheme(next) {
     setTheme(next);
     localStorage.setItem("theme", next);
+  }
+
+  // Opening a binder (or coming back from the shelf) fits it to the window; manual zoom changes stick until then.
+  const openBinderId = showShelf ? null : activeId;
+  const openBinderCols = bindersRef.current.find((item) => item.id === openBinderId)?.cols;
+  const openBinderRows = bindersRef.current.find((item) => item.id === openBinderId)?.rows;
+  useLayoutEffect(() => {
+    const body = workspaceBodyRef.current;
+    if (!body) return; // No binder view on screen.
+    setZoom(fitZoom(openBinderCols, openBinderRows, body.clientWidth, body.clientHeight));
+  }, [openBinderId, openBinderCols, openBinderRows]);
+
+  function openBinder(id) {
+    setActiveId(id);
+    setPageIdx(0);
+    setShowShelf(false);
+  }
+
+  // Decodes the first spread while the shelf animation plays.
+  function prepareBinder(target) {
+    decodeImages(pageThumbUrls(target.pages.slice(0, 1), libraryById), 1500);
   }
 
   async function handleAddPage() {
@@ -758,7 +847,7 @@ export default function App() {
       setBinders((previous) => previous.map((item) => (item.id === binder.id ? updated : item)));
       setPageIdx(Math.floor(updated.pages.length / 2));
     } catch (error) {
-      pushToast("Errore nell'aggiunta della pagina: " + error.message, "error");
+      pushToast(t("err.addPage", { message: error.message }), "error");
     }
   }
 
@@ -770,7 +859,7 @@ export default function App() {
 
     const hasCards = Object.values(pageToDelete.slots).some((value) => parseSlotInfo(value)?.cardId);
     if (hasCards) {
-      const confirmed = await confirmAction("Questa pagina contiene delle carte. Sei sicuro di volerla eliminare?", "Elimina");
+      const confirmed = await confirmAction(t("confirm.deletePage"), t("common.delete"));
       if (!confirmed) return;
     }
     const originalIndex = currentBinder.pages.findIndex((page) => page.id === pageId);
@@ -783,7 +872,7 @@ export default function App() {
       setBinders((previous) => previous.map((item) => (item.id === currentBinder.id ? updated : item)));
       setPageIdx(0);
     } catch (error) {
-      pushToast("Errore durante l'eliminazione della pagina: " + error.message, "error");
+      pushToast(t("err.deletePage", { message: error.message }), "error");
     }
   }
 
@@ -799,7 +888,7 @@ export default function App() {
       setDeletedPagesStack((previous) => previous.filter((_, index) => index !== indexToRestore));
       setPageIdx(Math.floor(entry.originalIndex / 2));
     } catch (error) {
-      pushToast("Errore durante il ripristino della pagina: " + error.message, "error");
+      pushToast(t("err.restorePage", { message: error.message }), "error");
     }
   }
 
@@ -826,7 +915,7 @@ export default function App() {
     slotsSaveChain.current = slotsSaveChain.current
       .then(() => api.updateSlots(activeBinder.id, pageId, finalSlots))
       .catch((error) => {
-        pushToast("Errore nel salvataggio delle tasche: " + error.message, "error");
+        pushToast(t("err.saveSlots", { message: error.message }), "error");
         return reload();
       });
   }
@@ -853,70 +942,65 @@ export default function App() {
     slotsSaveChain.current = slotsSaveChain.current
       .then(() => api.updateSlotsBatch(activeBinder.id, updates))
       .catch((error) => {
-        pushToast("Errore nel salvataggio delle pagine: " + error.message, "error");
+        pushToast(t("err.savePages", { message: error.message }), "error");
         return reload();
       });
   }
 
+  // Removing from a pocket is instant but undoable for a few seconds.
+  function handleRemoveCard(pageId, slotIndex) {
+    const page = bindersRef.current.find((item) => item.id === binder?.id)?.pages.find((item) => item.id === pageId);
+    const removed = page?.slots[slotIndex];
+    if (!removed) return;
+    handleUpdateSlots(pageId, (slots) => {
+      const next = { ...slots };
+      delete next[slotIndex];
+      return next;
+    });
+    const card = libraryById.get(parseSlotInfo(removed)?.cardId);
+    pushToast(t("toast.removedFromPocket", { name: card?.name ?? t("app.card") }), "info", {
+      label: t("common.undo"),
+      run: () => handleUpdateSlots(pageId, (slots) => (slots[slotIndex] ? null : { ...slots, [slotIndex]: removed })),
+    });
+  }
+
   const handleCreateFolderPrompt = async () => {
-    const name = await promptText("Nuova Cartella", "", "Inserisci il nome della cartella");
+    const name = await promptText(t("libraryModal.newFolder"), "", t("prompt.folderName"));
     if (!name || !name.trim()) return;
     try {
-      await api.createFolder(name.trim());
-      await reload();
-      pushToast("Cartella creata", "success");
+      const folder = await api.createFolder(name.trim());
+      setFolders((previous) => [...previous, folder]);
+      pushToast(t("toast.folderCreated"), "success");
     } catch (e) {
-      pushToast("Errore nella creazione della cartella: " + e.message, "error");
+      pushToast(t("err.createFolder", { message: e.message }), "error");
     }
   };
 
   const handleRenameFolderPrompt = async (folder) => {
-    const name = await promptText("Rinomina Cartella", folder.name, "Nuovo nome");
+    const name = await promptText(t("prompt.renameFolder"), folder.name, t("prompt.newName"));
     if (!name || !name.trim() || name.trim() === folder.name) return;
     try {
-      await api.renameFolder(folder.id, name.trim());
-      await reload();
-      pushToast("Cartella rinominata", "success");
+      const renamed = await api.renameFolder(folder.id, name.trim());
+      setFolders((previous) => previous.map((item) => (item.id === renamed.id ? renamed : item)));
+      pushToast(t("toast.folderRenamed"), "success");
     } catch (e) {
-      pushToast("Errore nel rinominare la cartella: " + e.message, "error");
+      pushToast(t("err.renameFolder", { message: e.message }), "error");
     }
   };
 
   const handleDeleteFolderConfirm = async (folderId) => {
-    const ok = await confirmAction("Sei sicuro di voler eliminare questa cartella? Le carte contenute NON verranno eliminate.", "Elimina");
+    const ok = await confirmAction(t("confirm.deleteFolder"), t("common.delete"));
     if (!ok) return;
     try {
       await api.deleteFolder(folderId);
       if (selectedModalFolder === folderId) setSelectedModalFolder("all");
       if (selectedSidebarFolder === folderId) setSelectedSidebarFolder("all");
       await reload();
-      pushToast("Cartella eliminata", "success");
+      pushToast(t("toast.folderDeleted"), "success");
     } catch (e) {
-      pushToast("Errore nell'eliminazione della cartella: " + e.message, "error");
+      pushToast(t("err.deleteFolder", { message: e.message }), "error");
     }
   };
-
-  const filteredSidebarCards = useMemo(() => {
-    let filtered = library.filter((card) => {
-      if (selectedSidebarFolder === "all") return true;
-      if (selectedSidebarFolder === "none") return !card.folderId;
-      return card.folderId === selectedSidebarFolder;
-    });
-    const query = sidebarSearchQuery.trim().toLowerCase();
-    if (query) filtered = filtered.filter((card) => card.name?.toLowerCase().includes(query));
-    return sortCards(filtered, librarySort);
-  }, [library, selectedSidebarFolder, sidebarSearchQuery, librarySort]);
-
-  const filteredModalCards = useMemo(() => {
-    let filtered = library.filter((card) => {
-      if (selectedModalFolder === "all") return true;
-      if (selectedModalFolder === "none") return !card.folderId;
-      return card.folderId === selectedModalFolder;
-    });
-    const query = librarySearchQuery.trim().toLowerCase();
-    if (query) filtered = filtered.filter((card) => card.name?.toLowerCase().includes(query));
-    return sortCards(filtered, librarySort);
-  }, [library, selectedModalFolder, librarySearchQuery, librarySort]);
 
   const binderValue = useMemo(() => {
     if (!binder) return 0;
@@ -930,46 +1014,35 @@ export default function App() {
     return sumCardPrices(cards);
   }, [binder, pages, libraryById]);
 
-  const folderCounts = useMemo(() => {
-    const counts = new Map();
-    let unfiled = 0;
-    for (const card of library) {
-      if (card.folderId) counts.set(card.folderId, (counts.get(card.folderId) ?? 0) + 1);
-      else unfiled += 1;
-    }
-    return { counts, unfiled };
-  }, [library]);
-
-  const libraryValueAll = useMemo(() => sumCardPrices(library), [library]);
-  const libraryValueSidebar = useMemo(() => sumCardPrices(filteredSidebarCards), [filteredSidebarCards]);
-  const libraryValueModal = useMemo(() => sumCardPrices(filteredModalCards), [filteredModalCards]);
-
-  const handleBatchMoveCards = async (folderId) => {
+  // Both return true on success so the dialog can clear its selection.
+  const handleBatchMoveCards = async (ids, folderId) => {
     const targetFolder = folderId === "none" ? null : folderId;
-    const updates = [...selectedCardsInModal].map((id) => ({ id, folderId: targetFolder }));
     try {
-      await api.updateLibraryBatch(updates);
-      setSelectedCardsInModal(new Set());
-      await reload();
-      pushToast("Carte spostate", "success");
+      await api.updateLibraryBatch(ids.map((id) => ({ id, folderId: targetFolder })));
+      const moved = new Set(ids);
+      setLibrary((previous) => previous.map((card) => (moved.has(card.id) ? { ...card, folderId: targetFolder } : card)));
+      pushToast(t("toast.cardsMoved"), "success");
+      return true;
     } catch (error) {
-      pushToast("Errore nello spostamento delle carte: " + error.message, "error");
+      pushToast(t("err.moveCards", { message: error.message }), "error");
+      return false;
     }
   };
 
-  const handleBatchDeleteCards = async () => {
+  const handleBatchDeleteCards = async (ids) => {
     const confirmed = await confirmAction(
-      `Sei sicuro di voler eliminare ${selectedCardsInModal.size} carte dalla libreria? Verranno rimosse anche da tutte le tasche.`,
-      "Elimina"
+      t("confirm.deleteCards", { count: ids.length }),
+      t("common.delete")
     );
-    if (!confirmed) return;
+    if (!confirmed) return false;
     try {
-      await api.deleteCards([...selectedCardsInModal]);
-      setSelectedCardsInModal(new Set());
+      await api.deleteCards(ids);
       await reload();
-      pushToast("Carte eliminate", "success");
+      pushToast(t("toast.cardsDeleted"), "success");
+      return true;
     } catch (error) {
-      pushToast("Errore nell'eliminazione delle carte: " + error.message, "error");
+      pushToast(t("err.deleteCards", { message: error.message }), "error");
+      return false;
     }
   };
 
@@ -995,7 +1068,7 @@ export default function App() {
       const extension = imagePath.split(".").pop()?.split("?")[0] || "jpg";
       downloadBlob(blob, `${safeName}.${extension}`);
     } catch (error) {
-      pushToast("Errore durante lo scaricamento dell'immagine: " + error.message, "error");
+      pushToast(t("err.downloadImage", { message: error.message }), "error");
     }
   };
 
@@ -1007,9 +1080,9 @@ export default function App() {
     try {
       const updatedCard = await api.updateCardImage(editingCard.id, file);
       setEditingCardForm((previous) => ({ ...previous, imagePath: updatedCard.imagePath }));
-      await reload();
+      upsertCards(updatedCard);
     } catch (error) {
-      pushToast("Errore nella sostituzione dell'immagine: " + error.message, "error");
+      pushToast(t("err.replaceImage", { message: error.message }), "error");
     } finally {
       setIsSavingCard(false);
     }
@@ -1033,9 +1106,9 @@ export default function App() {
     try {
       const updatedCard = await api.updateCardImage(editingCard.id, file);
       setEditingCardForm((previous) => ({ ...previous, imagePath: updatedCard.imagePath }));
-      await reload();
+      upsertCards(updatedCard);
     } catch (error) {
-      pushToast("Errore nella sostituzione dell'immagine: " + error.message, "error");
+      pushToast(t("err.replaceImage", { message: error.message }), "error");
     } finally {
       setIsSavingCard(false);
     }
@@ -1044,62 +1117,64 @@ export default function App() {
   const handleSaveCardDetails = async (event) => {
     if (event) event.preventDefault();
     if (!editingCard) return;
+    const online = isOnlineCard(editingCard);
     const cardUrl = editingCardForm.cardUrl.trim();
-    if (cardUrl && !isValidHttpUrl(cardUrl)) {
-      pushToast("Inserisci un URL http o https valido", "error");
+    if (online && cardUrl && !isValidHttpUrl(cardUrl)) {
+      pushToast(t("pocket.invalidUrl"), "error");
       return;
     }
     setIsSavingCard(true);
     try {
-      await api.updateLibraryCard(editingCard.id, {
+      const saved = await api.updateLibraryCard(editingCard.id, {
         name: editingCardForm.name,
-        cardUrl: cardUrl || null,
         language: editingCardForm.language || "-",
         folderId: editingCardForm.folderId || null,
         description: editingCardForm.description || "",
-        lowPrice: editingCardForm.lowPrice !== "" && editingCardForm.lowPrice !== null
-          ? parseFloat(editingCardForm.lowPrice)
-          : null,
         condition: editingCardForm.condition || "-",
+        // The backend rejects link and price on local photos.
+        ...(online && {
+          cardUrl: cardUrl || null,
+          lowPrice: editingCardForm.lowPrice !== "" && editingCardForm.lowPrice !== null
+            ? parseFloat(editingCardForm.lowPrice)
+            : null,
+        }),
       });
       setEditingCard(null);
-      await reload();
-      pushToast("Dettagli salvati", "success");
+      upsertCards(saved);
+      pushToast(t("toast.detailsSaved"), "success");
     } catch (error) {
-      pushToast("Errore nel salvataggio dei dettagli della carta: " + error.message, "error");
+      pushToast(t("err.saveCard", { message: error.message }), "error");
     } finally {
       setIsSavingCard(false);
     }
   };
 
-  function resolveUploadFolder(folderId) {
-    if (folderId !== undefined) return folderId;
-    const selected = showLibraryModal ? selectedModalFolder : selectedSidebarFolder;
-    return selected !== "all" && selected !== "none" ? selected : null;
+  function resolveUploadFolder() {
+    return uploadFolderId(showLibraryModal || pickTarget ? selectedModalFolder : selectedSidebarFolder);
   }
 
-  async function handleUploadMultiple(fileList, folderId) {
+  async function handleUploadMultiple(fileList) {
     const files = Array.from(fileList || []).filter((file) => file.type.startsWith("image/"));
     if (files.length === 0) return;
     try {
-      const cards = await api.uploadFiles(files, resolveUploadFolder(folderId));
-      await reload();
-      pushToast(`${cards.length} carte caricate`, "success");
+      const cards = await api.uploadFiles(files, resolveUploadFolder());
+      upsertCards(cards);
+      pushToast(t("toast.cardsUploaded", { count: cards.length }), "success");
     } catch (error) {
-      pushToast("Errore nel caricamento delle carte: " + error.message, "error");
+      pushToast(t("err.uploadCards", { message: error.message }), "error");
     }
   }
 
   async function handleDeleteCard(cardId) {
     const card = libraryById.get(cardId);
-    const confirmed = await confirmAction(`Eliminare la carta "${card?.name || ""}"? Verrà rimossa anche da tutte le tasche.`, "Elimina");
+    const confirmed = await confirmAction(t("confirm.deleteCard", { name: card?.name || "" }), t("common.delete"));
     if (!confirmed) return;
     try {
       await api.deleteCard(cardId);
       await reload();
-      pushToast("Carta eliminata", "success");
+      pushToast(t("toast.cardDeleted"), "success");
     } catch (error) {
-      pushToast("Errore nell'eliminazione della carta: " + error.message, "error");
+      pushToast(t("err.deleteCard", { message: error.message }), "error");
     }
   }
 
@@ -1115,6 +1190,33 @@ export default function App() {
     e.dataTransfer.effectAllowed = "move";
   }
 
+  function handlePocketClick(page, slotIdx, hasCard) {
+    if (pdfState.isGenerating) return;
+    const pocket = { pageId: page.id, pageNum: page.pageNumber, slotIdx };
+    // Empty pocket: choose the card from the library; filled pocket: crop/span/link editor.
+    if (hasCard) setSelectedPocket(pocket);
+    else setPickTarget(pocket);
+  }
+
+  // Stable identities for memoized PagePanel / LibrarySidebar / LibraryCard.
+  const stable = {
+    updateSlots: useEvent(handleUpdateSlots),
+    updateSlotsBatch: useEvent(handleUpdateSlotsBatch),
+    deletePage: useEvent(handleDeletePage),
+    pocketDragStart: useEvent(onPocketDragStart),
+    pocketClick: useEvent(handlePocketClick),
+    editCard: useEvent(handleEditCardDetails),
+    removeCard: useEvent(handleRemoveCard),
+    deleteCard: useEvent(handleDeleteCard),
+    libraryDragStart: useEvent(onLibraryDragStart),
+    upload: useEvent(handleUploadMultiple),
+    pick: useEvent(placeInPocket),
+    togglePricing: useEvent(() => setPricingActive((value) => !value)),
+    toggleRightSidebar: useEvent(() => setShowRightSidebar((value) => !value)),
+    openManage: useEvent(() => setShowLibraryModal(true)),
+    openSearch: useEvent(() => setShowSearchModal(true)),
+  };
+
   // --- Render ---
   if (loading) {
     return <div className="app" style={{ alignItems: "center", justifyContent: "center" }}><p style={{ color: "var(--text-3)" }}>Caricamento...</p></div>;
@@ -1122,28 +1224,46 @@ export default function App() {
   if (loadError) {
     return (
       <div className="app" style={{ alignItems: "center", justifyContent: "center", gap: "12px" }}>
-        <p style={{ color: "var(--danger)" }}>Impossibile caricare i dati: {loadError}</p>
-        <button className="btn btn-primary" onClick={() => { setLoading(true); reload(); }}>Riprova</button>
+        <p style={{ color: "var(--danger)" }}>{t("app.loadError", { message: loadError })}</p>
+        <button className="btn btn-primary" onClick={() => { setLoading(true); reload(); }}>{t("common.retry")}</button>
       </div>
     );
   }
 
   return (
-    <div className="app">
+    <div className={"app" + (showShelf ? " shelf-mode" : "")}>
       {/* Undo Notification Banner */}
       {showUndoBanner && undoDetails && (
         <div className="undo-banner">
           <div className="undo-banner-text">
             <IconUndo />
-            <span>Importazione completata! Aggiunti {undoDetails.addedBindersCount} album e {undoDetails.addedCardsCount} carte.</span>
+            <span>{t("import.done", { binders: undoDetails.addedBindersCount, cards: undoDetails.addedCardsCount })}</span>
           </div>
           <div className="undo-banner-actions">
-            <button className="btn-undo" onClick={handleUndoImport}>Annulla (Undo)</button>
-            <button className="btn-undo-dismiss" onClick={handleDismissUndo} title="Chiudi">&times;</button>
+            <button className="btn-undo" onClick={handleUndoImport}>{t("import.undo")}</button>
+            <button className="btn-undo-dismiss" onClick={handleDismissUndo} title={t("common.close")}>&times;</button>
           </div>
         </div>
       )}
 
+      {showShelf ? (
+        <Shelf
+          shelves={shelves}
+          binders={binders}
+          animate={animations}
+          onOpen={openBinder}
+          onCreate={openCreateBinder}
+          onPrepare={prepareBinder}
+          onAddShelf={handleAddShelf}
+          onRenameShelf={handleRenameShelf}
+          onDeleteShelf={handleDeleteShelf}
+          onMoveBinder={handleMoveBinder}
+          onOpenLibrary={() => setShowLibraryModal(true)}
+          onOpenSettings={() => setShowSettings(true)}
+          onAbout={() => setShowAbout(true)}
+        />
+      ) : (
+        <>
       {/* Dynamic Antigravity Space Background */}
       <div className="antigravity-bg">
         <div className="space-dust" />
@@ -1151,163 +1271,64 @@ export default function App() {
         <div className="glow-blob blob-2" />
         <div className="glow-blob blob-3" />
         <div className="glow-blob blob-4" />
-        <div className="interactive-glow" />
+        <div className="interactive-glow" ref={glowRef} />
       </div>
 
       {/* === Sidebar === */}
       <div className={"sidebar" + (showLeftSidebar ? "" : " collapsed")}>
         <div className="sidebar-header">
           <div className="sidebar-logo-container">
-            <div className="sidebar-logo" onClick={() => setShowAbout(true)} title="Informazioni su Grideko" style={{ cursor: "pointer" }}>
-              <img 
-                src="/logo.jpg" 
-                alt="Grideko" 
-                style={{ 
-                  width: "24px", 
-                  height: "24px", 
-                  borderRadius: "50%", 
-                  marginRight: "6px", 
-                  objectFit: "cover" 
-                }} 
-              />
+            <div className="sidebar-logo" onClick={() => setShowAbout(true)} title={t("app.about")} style={{ cursor: "pointer" }}>
+              <img src="/logo-mark.png" alt="Grideko" className="brand-mark" />
               <span>Grideko</span>
             </div>
-            <button 
-              className="sidebar-toggle-btn" 
-              onClick={() => setShowLeftSidebar(!showLeftSidebar)}
-              title={showLeftSidebar ? "Riduci sidebar" : "Espandi sidebar"}
-            >
-              {showLeftSidebar ? <IconChevL /> : <IconChevR />}
-            </button>
+            {showLeftSidebar && (
+              <button className="sidebar-toggle-btn" onClick={() => setShowLeftSidebar(false)} title={t("sidebar.collapse")} aria-label={t("sidebar.collapse")}>
+                <IconChevL />
+              </button>
+            )}
           </div>
         </div>
+        {/* Minimized: a navigation rail with the main actions as icons. */}
+        {!showLeftSidebar && (
+          <nav className="sidebar-rail" aria-label={t("sidebar.quickActions")}>
+            <button type="button" className="rail-btn" onClick={() => setShowLeftSidebar(true)} title={t("sidebar.expand")} aria-label={t("sidebar.expand")}>
+              <IconChevR />
+            </button>
+            <button type="button" className="rail-btn" onClick={() => openCreateBinder()} title={t("create.title")} aria-label={t("create.title")}>
+              <IconPlus />
+            </button>
+            <button type="button" className="rail-btn rail-btn-bottom" onClick={() => setShowSettings(true)} title={t("settings.title")} aria-label={t("settings.title")}>
+              <IconSettings />
+            </button>
+          </nav>
+        )}
         <div className="sidebar-body">
           <div className="section-label">
-            Raccoglitori
-            <button className="btn btn-sm" onClick={() => setShowModal(true)}>
-              <IconPlus /> Nuovo
+            {t("sidebar.binders")}
+            <button className="btn btn-sm" onClick={() => openCreateBinder()}>
+              <IconPlus /> {t("shelf.new")}
             </button>
           </div>
-          <div className="binder-list">
-            {binders.length === 0 && (
-              <div className="empty">
-                <div className="empty-title">Nessun raccoglitore</div>
-                <div className="empty-desc">Crea il tuo primo raccoglitore per iniziare.</div>
-              </div>
-            )}
-            {binders.map((b) => (
-              <div
-                key={b.id}
-                className={"binder-item" + (activeId === b.id ? " active" : "")}
-                onClick={() => { setActiveId(b.id); setPageIdx(0); }}
-              >
-                <div style={{ minWidth: 0 }}>
-                  <div className="binder-item-name">{b.name}</div>
-                  <div className="binder-item-meta">{b.cols}x{b.rows} - {b.pages.length} pag.</div>
-                </div>
-                <div className="binder-item-actions" onClick={(ev) => ev.stopPropagation()}>
-                  <button
-                    className="binder-item-del"
-                    onClick={() => handleDuplicateBinder(b)}
-                    title="Duplica"
-                  >
-                    <IconCopy />
-                  </button>
-                  <button
-                    className="binder-item-del"
-                    onClick={() => handleRenameBinder(b)}
-                    title="Rinomina"
-                  >
-                    <IconEdit />
-                  </button>
-                  <button
-                    className="binder-item-del"
-                    onClick={() => handleDeleteBinder(b.id)}
-                    title="Elimina"
-                  >
-                    <IconTrash />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Recently Deleted section */}
-          {recentlyDeleted.length > 0 && (
-            <div style={{ marginTop: "24px" }}>
-              <div className="section-label">Eliminati di Recente</div>
-              <div className="deleted-list">
-                {recentlyDeleted.map((b) => (
-                  <div key={b.id} className="deleted-item">
-                    <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1 }}>
-                      <div className="deleted-item-name" title={b.name}>{b.name}</div>
-                      <div className="deleted-item-meta">
-                        {b.cols}x{b.rows} - {b.deletedAt ? new Date(b.deletedAt).toLocaleDateString("it-IT", { hour: "2-digit", minute: "2-digit" }) : ""}
-                      </div>
-                    </div>
-                    <div className="deleted-item-actions">
-                      <button 
-                        className="btn-restore" 
-                        onClick={() => handleRestoreBinder(b.id)}
-                        title="Ripristina raccoglitore"
-                      >
-                        <IconRestore />
-                      </button>
-                      <button 
-                        className="btn-perm-delete" 
-                        onClick={() => handlePermanentlyDeleteBinder(b.id)}
-                        title="Elimina definitivamente"
-                      >
-                        <IconTrash />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-          {/* Gestione Dati section */}
-          <div style={{ marginTop: "24px", paddingTop: "16px", borderTop: "1px solid var(--border)" }}>
-            <div className="section-label">Gestione Dati</div>
-            <div style={{ display: "flex", gap: "8px" }}>
-              <button 
-                className="btn btn-sm" 
-                style={{ flex: 1, justifyContent: "center", gap: "4px" }}
-                onClick={handleExportBackup}
-                title="Esporta tutti i dati in un file ZIP"
-              >
-                <IconDownload /> Esporta
-              </button>
-              <button 
-                className="btn btn-sm" 
-                style={{ flex: 1, justifyContent: "center", gap: "4px" }}
-                onClick={() => backupFileRef.current?.click()}
-                title="Importa dati da un file di backup ZIP"
-              >
-                <IconUpload /> Importa
-              </button>
-            </div>
-            <input 
-              type="file" 
-              ref={backupFileRef} 
-              style={{ display: "none" }} 
-              accept=".zip" 
-              onChange={handleImportBackup} 
-            />
-          </div>
+          <BinderList
+            binders={binders}
+            shelves={shelves}
+            activeId={activeId}
+            onOpen={openBinder}
+            onDuplicate={handleDuplicateBinder}
+            onRename={handleRenameBinder}
+            onMove={handleMoveBinder}
+            onDelete={handleDeleteBinder}
+          />
         </div>
 
-        {/* Sidebar Footer with Theme Toggle */}
-        <div className="sidebar-footer">
-          <span style={{ fontSize: "11px", fontWeight: "500", color: "var(--text-2)" }}>Tema</span>
-          <button 
-            className="theme-toggle-btn" 
-            onClick={toggleTheme}
-            title={theme === "dark" ? "Passa al tema chiaro" : "Passa al tema scuro"}
-          >
-            {theme === "dark" ? <IconSun /> : <IconMoon />}
-          </button>
-        </div>
+        {showLeftSidebar && (
+          <div className="sidebar-footer">
+            <button type="button" className="sidebar-settings-btn" onClick={() => setShowSettings(true)}>
+              <IconSettings /> {t("settings.title")}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* === Workspace === */}
@@ -1316,8 +1337,11 @@ export default function App() {
           <>
             <div className="workspace-header">
               <div style={{ display: "flex", alignItems: "center" }}>
+                <button className="btn btn-icon shelf-back-btn" onClick={() => setShowShelf(true)} title={t("app.backToShelf")} aria-label={t("app.backToShelf")}>
+                  <IconShelf />
+                </button>
                 <span className="workspace-title">{binder.name}</span>
-                <span className="workspace-meta">{binder.cols}x{binder.rows} - {pages.length} pagine</span>
+                <span className="workspace-meta">{t("app.binderMeta", { cols: binder.cols, rows: binder.rows, pages: pages.length })}</span>
                 {deletedPagesStack.some(item => item.binderId === binder.id) && (
                   <button 
                     className="btn btn-icon" 
@@ -1330,7 +1354,7 @@ export default function App() {
                       alignItems: "center",
                       justifyContent: "center"
                     }}
-                    title="Annulla eliminazione pagina"
+                    title={t("app.undoDeletePage")}
                   >
                     <IconUndo />
                   </button>
@@ -1351,7 +1375,7 @@ export default function App() {
                   display: "flex",
                   alignItems: "center"
                 }}>
-                  Valore Stimato: {pricingActive ? `${binderValue.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €` : "disattivato"}
+                  {t("price.estimatedValue")}: {pricingActive ? formatEuro(binderValue) : t("price.off")}
                 </div>
 
                 {/* Pricing Radio Buttons (Off / On) */}
@@ -1365,7 +1389,7 @@ export default function App() {
                   border: "1px solid rgba(255, 255, 255, 0.08)",
                   height: "28px"
                 }}>
-                  <span style={{ fontSize: "11px", fontWeight: "600", color: "var(--text-3)" }}>Prezzi:</span>
+                  <span style={{ fontSize: "11px", fontWeight: "600", color: "var(--text-3)" }}>{t("app.prices")}</span>
                   <label style={{ display: "flex", alignItems: "center", gap: "3px", fontSize: "11px", cursor: "pointer", color: "var(--text-1)" }}>
                     <input 
                       type="radio" 
@@ -1392,9 +1416,9 @@ export default function App() {
                   style={{ display: "flex", alignItems: "center", height: "28px", gap: "6px", fontWeight: "600" }}
                   onClick={handleRefreshPrices}
                   disabled={refreshingPrices || !binder || pages.length === 0}
-                  title="Aggiorna i prezzi delle carte aggiunte dalla ricerca online"
+                  title={t("app.refreshPricesHint")}
                 >
-                  <IconRefresh /> Aggiorna Prezzi
+                  <IconRefresh /> {t("app.refreshPrices")}
                 </button>
 
                 {/* Share Binder Button */}
@@ -1403,9 +1427,9 @@ export default function App() {
                   style={{ display: "flex", alignItems: "center", height: "28px", gap: "4px" }}
                   onClick={handleSharePdf}
                   disabled={pages.length === 0 || pdfState.isGenerating}
-                  title="Condividi album come PDF"
+                  title={t("app.shareHint")}
                 >
-                  <IconShare /> Condividi
+                  <IconShare /> {t("app.share")}
                 </button>
 
                 {/* Zoom Popover Toggle */}
@@ -1414,13 +1438,13 @@ export default function App() {
                     className={"btn btn-icon" + (activePopover === "zoom" ? " active" : "")} 
                     style={{ width: "28px", height: "28px" }}
                     onClick={() => setActivePopover(activePopover === "zoom" ? null : "zoom")}
-                    title="Regola Zoom"
+                    title={t("app.zoom")}
                   >
                     <IconZoom />
                   </button>
                   {activePopover === "zoom" && (
                     <div className="header-popover">
-                      <div className="popover-title">Zoom Album</div>
+                      <div className="popover-title">{t("app.zoomTitle")}</div>
                       <div style={{ display: "flex", alignItems: "center", gap: "8px", justifyContent: "space-between", marginBottom: "4px" }}>
                         <button 
                           className="btn btn-sm" 
@@ -1466,22 +1490,36 @@ export default function App() {
                     className={"btn btn-icon" + (activePopover === "color" ? " active" : "")} 
                     style={{ width: "28px", height: "28px" }}
                     onClick={() => setActivePopover(activePopover === "color" ? null : "color")}
-                    title="Colore Copertina"
+                    title={t("app.colors")}
                   >
                     <IconPalette />
                   </button>
                   {activePopover === "color" && (
                     <div className="header-popover" style={{ minWidth: "120px" }}>
-                      <div className="popover-title">Copertina</div>
+                      <div className="popover-title">{t("app.cover")}</div>
                       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "8px", padding: "4px 0" }}>
                         {COLOR_PRESETS.map((p) => (
                           <button 
                             key={p.value} 
                             type="button"
-                            className={"color-dot" + ((binder.color || "#0a0a0c") === p.value ? " active" : "")} 
+                            className={"color-dot" + (binder.color === p.value ? " active" : "")} 
                             style={{ background: p.value, width: "22px", height: "22px", margin: "auto" }}
-                            onClick={() => handleUpdateBinderColor(binder.id, p.value)}
-                            title={p.name}
+                            onClick={() => handleUpdateBinderColor(api.updateBinderColor(binder.id, p.value))}
+                            title={t(p.name)}
+                          />
+                        ))}
+                      </div>
+                      <div className="popover-title">{t("app.pockets")}</div>
+                      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "8px", padding: "4px 0" }}>
+                        {POCKET_COLOR_PRESETS.map((p) => (
+                          <button
+                            key={p.value}
+                            type="button"
+                            className={"color-dot" + (binder.pocketColor === p.value ? " active" : "")}
+                            style={{ background: p.value, width: "22px", height: "22px", margin: "auto" }}
+                            onClick={() => handleUpdateBinderColor(api.updatePocketColor(binder.id, p.value))}
+                            title={t("app.pocketColor", { name: t(p.name) })}
+                            aria-label={t("app.pocketColor", { name: t(p.name) })}
                           />
                         ))}
                       </div>
@@ -1491,15 +1529,15 @@ export default function App() {
 
                 {/* Add Page Button */}
                 <button className="btn btn-sm btn-primary" onClick={handleAddPage}>
-                  <IconPlus /> Pagina
+                  <IconPlus /> {t("app.page")}
                 </button>
               </div>
             </div>
-            <div className="workspace-body" style={{ "--zoom": zoom, "--cols": binder.cols, "--rows": binder.rows }}>
+            <div ref={workspaceBodyRef} className="workspace-body" style={{ "--zoom": zoom, "--cols": binder.cols, "--rows": binder.rows }}>
               <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
                 <div className="binder-scale-container">
                   <div className="binder-scale-content">
-                    <div className="binder-frame" style={{ "--binder-color": binder.color || "#0f0f11" }}>
+                    <div className="binder-frame" style={{ "--binder-color": binder.color, "--pocket-color": binder.pocketColor }}>
                       <div className="binder-texture-overlay" />
                       <div className="binder-zipper-teeth" />
                       <div className="binder-stitching" />
@@ -1508,7 +1546,7 @@ export default function App() {
                       <div className="binder-spine" />
                       {renderPageOrPlaceholder(bgRightPage, true)}
                       {flipState.isFlipping && (
-                        <div className={`flipping-page-wrapper flip-${flipState.direction}`}>
+                        <div className={`flipping-page-wrapper flip-${flipState.direction}` + (flipState.running ? "" : " paused")} onAnimationEnd={handleFlipEnd}>
                           <div className="flipping-page-side flipping-page-front">
                             {renderPageOrPlaceholder(
                               flipState.direction === 'next' ? flipState.oldRightPage : flipState.oldLeftPage,
@@ -1538,13 +1576,13 @@ export default function App() {
                     </button>
                     <span className="page-nav-label">
                       {leftPage && rightPage ? (
-                        `Pag. ${leftPage.pageNumber} - ${rightPage.pageNumber}`
+                        t("nav.spread", { left: leftPage.pageNumber, right: rightPage.pageNumber })
                       ) : leftPage ? (
-                        `Pag. ${leftPage.pageNumber}`
+                        t("nav.page", { number: leftPage.pageNumber })
                       ) : rightPage ? (
-                        `Pag. ${rightPage.pageNumber}`
+                        t("nav.page", { number: rightPage.pageNumber })
                       ) : (
-                        "Copertina"
+                        t("app.cover")
                       )} / {pages.length}
                     </span>
                     <button
@@ -1562,8 +1600,8 @@ export default function App() {
         ) : (
           <div className="workspace-body">
             <div className="empty">
-              <div className="empty-title">Seleziona o crea un raccoglitore</div>
-              <div className="empty-desc">Usa il pannello laterale per iniziare.</div>
+              <div className="empty-title">{t("app.noBinderTitle")}</div>
+              <div className="empty-desc">{t("app.noBinderDesc")}</div>
             </div>
           </div>
         )}
@@ -1576,204 +1614,45 @@ export default function App() {
       </div>
 
       {/* === Library Panel === */}
-      <div className={"library-panel" + (showRightSidebar ? "" : " collapsed")}>
-        <div className="library-header">
-          <div className="library-header-container">
-            <div className="library-title-container">
-              <IconLibrary /> <span>Libreria Carte</span>
-            </div>
-            <button 
-              className="sidebar-toggle-btn" 
-              onClick={() => setShowRightSidebar(!showRightSidebar)}
-              title={showRightSidebar ? "Riduci libreria" : "Espandi libreria"}
-            >
-              {showRightSidebar ? <IconChevR /> : <IconChevL />}
-            </button>
-          </div>
-        </div>
-        <div className="library-body">
-          {showRightSidebar && (
-            <div className="library-controls">
-              {/* Search bar */}
-              <div className="library-search-wrapper">
-                <IconSearch />
-                <input
-                  type="text"
-                  className="library-search-input"
-                  placeholder="Cerca nella libreria..."
-                  value={sidebarSearchQuery}
-                  onChange={e => setSidebarSearchQuery(e.target.value)}
-                />
-                {sidebarSearchQuery && (
-                  <button 
-                    className="library-search-clear" 
-                    onClick={() => setSidebarSearchQuery("")}
-                    title="Cancella ricerca"
-                  >
-                    &times;
-                  </button>
-                )}
-              </div>
-
-              {/* Action buttons */}
-              <div className="library-actions-row">
-                <button 
-                  className="library-action-btn library-action-btn-primary" 
-                  onClick={() => setShowLibraryModal(true)}
-                >
-                  <IconLibrary /> Gestisci
-                </button>
-                <button 
-                  className="library-action-btn" 
-                  onClick={() => setShowSearchModal(true)}
-                  title="Cerca Online"
-                >
-                  <IconGlobe /> Online
-                </button>
-              </div>
-
-              {/* Folder filter + Pricing toggle row */}
-              <div className="library-filter-row">
-                <select
-                  className="library-folder-select"
-                  value={selectedSidebarFolder}
-                  onChange={e => setSelectedSidebarFolder(e.target.value)}
-                >
-                  <option value="all">Tutte le carte</option>
-                  <option value="none">Senza cartella</option>
-                  {folders.map(f => (
-                    <option key={f.id} value={f.id}>{f.name}</option>
-                  ))}
-                </select>
-                <select
-                  className="library-folder-select"
-                  value={librarySort}
-                  onChange={e => setLibrarySort(e.target.value)}
-                  title="Ordina carte"
-                >
-                  <option value="recent">Più recenti</option>
-                  <option value="name">Nome (A-Z)</option>
-                  <option value="priceDesc">Prezzo (alto)</option>
-                  <option value="priceAsc">Prezzo (basso)</option>
-                </select>
-                <div className="library-pricing-toggle">
-                  <span className="library-pricing-label">€</span>
-                  <button
-                    className={"library-pricing-btn" + (pricingActive ? " active" : "")}
-                    onClick={() => setPricingActive(!pricingActive)}
-                    title={pricingActive ? "Nascondi prezzi" : "Mostra prezzi"}
-                  >
-                    {pricingActive ? "On" : "Off"}
-                  </button>
-                </div>
-              </div>
-
-              {/* Value summary (compact) */}
-              {pricingActive && (
-                <div className="library-value-summary">
-                  <div className="library-value-row">
-                    <span>Totale</span>
-                    <span className="library-value-amount">
-                      {libraryValueAll.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €
-                    </span>
-                  </div>
-                  {selectedSidebarFolder !== "all" && (
-                    <div className="library-value-row">
-                      <span>Filtrato</span>
-                      <span className="library-value-amount library-value-accent">
-                        {libraryValueSidebar.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €
-                      </span>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Card count */}
-              <div className="library-card-count">
-                {filteredSidebarCards.length} {filteredSidebarCards.length === 1 ? "carta" : "carte"}
-              </div>
-            </div>
-          )}
-
-          {showRightSidebar && (
-            <div
-              className={"dropzone"}
-              onClick={() => fileRef.current?.click()}
-              onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add("active"); }}
-              onDragLeave={(e) => e.currentTarget.classList.remove("active")}
-              onDrop={(e) => {
-                e.preventDefault();
-                e.currentTarget.classList.remove("active");
-                if (e.dataTransfer.files?.length) handleUploadMultiple(e.dataTransfer.files);
-              }}
-              style={{ margin: "0 0 10px 0" }}
-            >
-              <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { if (e.target.files?.length) handleUploadMultiple(e.target.files); e.target.value = ""; }} />
-              <IconUpload />
-              <div className="dropzone-label">Trascina o clicca per caricare</div>
-              <div className="dropzone-sub">Supporta più immagini e Ctrl+V / Cmd+V</div>
-            </div>
-          )}
-
-          <div className="card-grid">
-            {filteredSidebarCards.map((card) => (
-              <div
-                key={card.id}
-                className="card-thumb"
-                draggable
-                onDragStart={(e) => onLibraryDragStart(e, card.id)}
-                onClick={() => {
-                  if (card.cardUrl) {
-                    if (isValidHttpUrl(card.cardUrl)) window.open(card.cardUrl, "_blank", "noopener,noreferrer");
-                  }
-                }}
-                style={{ cursor: card.cardUrl ? "pointer" : "grab" }}
-              >
-                <img src={card.imagePath} alt={card.name} loading="lazy" />
-                
-                {/* Card name overlay at bottom */}
-                <div className="card-thumb-name">{card.name}</div>
-
-                {/* Actions overlay at the top, visible on hover */}
-                <div className="card-thumb-top-actions" onClick={e => e.stopPropagation()}>
-                  <button 
-                    onClick={() => handleEditCardDetails(card)} 
-                    className="card-action-btn-mini"
-                    title="Dettagli"
-                  >
-                    Info
-                  </button>
-                  <button 
-                    onClick={() => handleDeleteCard(card.id)} 
-                    className="card-action-btn-mini-danger"
-                    title="Elimina"
-                  >
-                    Elimina
-                  </button>
-                </div>
-
-                {pricingActive && (
-                  <div className="card-thumb-price-badge">
-                    {cardPrice(card) !== null ? `${cardPrice(card).toFixed(2)} €` : "..."}
-                  </div>
-                )}
-                {pricingActive && card.language && card.language !== "-" && (
-                  <div className="card-thumb-lang-badge">
-                    {card.language}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-          {filteredSidebarCards.length === 0 && (
-            <div className="empty" style={{ padding: "24px 8px" }}>
-              <div className="empty-desc">{sidebarSearchQuery.trim() ? "Nessuna carta trovata per questa ricerca." : "Nessuna carta in questa visualizzazione. Carica delle immagini o seleziona un'altra cartella."}</div>
-            </div>
-          )}
-        </div>
-      </div>
+      <LibrarySidebar
+        library={library}
+        folders={folders}
+        folder={selectedSidebarFolder}
+        onFolderChange={setSelectedSidebarFolder}
+        sort={librarySort}
+        onSortChange={setLibrarySort}
+        pricingActive={pricingActive}
+        onTogglePricing={stable.togglePricing}
+        collapsed={!showRightSidebar}
+        onToggleCollapsed={stable.toggleRightSidebar}
+        onOpenManage={stable.openManage}
+        onOpenSearch={stable.openSearch}
+        onUpload={stable.upload}
+        onEdit={stable.editCard}
+        onDelete={stable.deleteCard}
+        onDragStart={stable.libraryDragStart}
+      />
+        </>
+      )}
 
       {showAbout && <AboutModal onClose={() => setShowAbout(false)} />}
+
+      {showSettings && (
+        <SettingsModal
+          onClose={() => setShowSettings(false)}
+          theme={theme}
+          onThemeChange={changeTheme}
+          shelfOnStart={shelfOnStart}
+          onShelfOnStartChange={setShelfOnStart}
+          animations={animations}
+          onAnimationsChange={setAnimations}
+          onExport={() => { setShowSettings(false); handleExportBackup(); }}
+          onImport={(event) => { setShowSettings(false); handleImportBackup(event); }}
+          recentlyDeleted={recentlyDeleted}
+          onRestore={handleRestoreBinder}
+          onPermanentDelete={handlePermanentlyDeleteBinder}
+        />
+      )}
 
       {/* === Modal === */}
       {showModal && <CreateModal onClose={() => setShowModal(false)} onCreate={handleCreateBinder} />}
@@ -1785,12 +1664,12 @@ export default function App() {
             <div className="liquid-glass-header">
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <IconDownload />
-                <h2>Esporta Dati</h2>
+                <h2>{t("export.title")}</h2>
               </div>
               <button 
                 className="liquid-glass-close-btn" 
                 onClick={() => setShowExportModal(false)}
-                title="Chiudi"
+                title={t("common.close")}
               >
                 &times;
               </button>
@@ -1798,7 +1677,7 @@ export default function App() {
 
             <div style={{ display: "flex", flexDirection: "column", gap: "16px", margin: "10px 0" }}>
               <p style={{ fontSize: "13px", color: "var(--text-2)", lineHeight: "1.4" }}>
-                Scegli se esportare l'intera collezione o se selezionare album specifici da salvare in un file ZIP.
+                {t("export.intro")}
               </p>
 
               <div className="option-card-grid">
@@ -1806,15 +1685,15 @@ export default function App() {
                   className={`option-card ${exportType === "all" ? "active" : ""}`}
                   onClick={() => setExportType("all")}
                 >
-                  <span className="option-card-title">Intera Collezione</span>
-                  <span className="option-card-desc">Esporta tutti i raccoglitori, le carte, le cartelle e i file multimediali associati.</span>
+                  <span className="option-card-title">{t("export.all")}</span>
+                  <span className="option-card-desc">{t("export.allDesc")}</span>
                 </div>
                 <div 
                   className={`option-card ${exportType === "selected" ? "active" : ""}`}
                   onClick={() => setExportType("selected")}
                 >
-                  <span className="option-card-title">Seleziona Album</span>
-                  <span className="option-card-desc">Scegli quali raccoglitori includere nell'esportazione. Le carte non collegate verranno escluse.</span>
+                  <span className="option-card-title">{t("export.select")}</span>
+                  <span className="option-card-desc">{t("export.selectDesc")}</span>
                 </div>
               </div>
 
@@ -1822,7 +1701,7 @@ export default function App() {
                 <div className="selection-container">
                   <div className="selection-header">
                     <span style={{ fontSize: "11px", fontWeight: "700", textTransform: "uppercase", color: "var(--text-3)" }}>
-                      Elenco Album ({selectedExportBinders.size}/{binders.length})
+                      {t("export.list", { selected: selectedExportBinders.size, total: binders.length })}
                     </span>
                     <div style={{ display: "flex", gap: "8px" }}>
                       <button 
@@ -1830,20 +1709,20 @@ export default function App() {
                         style={{ fontSize: "11px", background: "none", border: "none", color: "var(--accent-text || #6366f1)", cursor: "pointer" }}
                         onClick={() => setSelectedExportBinders(new Set(binders.map(b => b.id)))}
                       >
-                        Seleziona Tutti
+                        {t("common.selectAll")}
                       </button>
                       <button 
                         className="btn-text" 
                         style={{ fontSize: "11px", background: "none", border: "none", color: "var(--text-3)", cursor: "pointer" }}
                         onClick={() => setSelectedExportBinders(new Set())}
                       >
-                        Deseleziona Tutti
+                        {t("common.deselectAll")}
                       </button>
                     </div>
                   </div>
                   <div className="selection-list">
                     {binders.length === 0 ? (
-                      <div className="selection-empty">Nessun album disponibile.</div>
+                      <div className="selection-empty">{t("export.empty")}</div>
                     ) : (
                       binders.map(b => {
                         const isChecked = selectedExportBinders.has(b.id);
@@ -1871,7 +1750,7 @@ export default function App() {
                               <span className="selection-row-name">{b.name}</span>
                             </div>
                             <span className="selection-row-count">
-                              {b.pages ? b.pages.reduce((acc, p) => acc + (p.slots ? Object.values(p.slots).filter(Boolean).length : 0), 0) : 0} carte
+                              {b.pages ? b.pages.reduce((acc, p) => acc + (p.slots ? Object.values(p.slots).filter(Boolean).length : 0), 0) : 0} {t("app.cards")}
                             </span>
                           </div>
                         );
@@ -1884,14 +1763,14 @@ export default function App() {
 
             <div className="modal-actions" style={{ marginTop: "12px" }}>
               <button className="btn btn-secondary" onClick={() => setShowExportModal(false)}>
-                Annulla
+                {t("common.cancel")}
               </button>
               <button 
                 className="btn btn-primary" 
                 onClick={executeExportBackup}
-                disabled={exportType === "selected" && selectedExportBinders.size === 0}
+                disabled={exporting || (exportType === "selected" && selectedExportBinders.size === 0)}
               >
-                <IconDownload /> Avvia Esportazione
+                <IconDownload /> {exporting ? t("export.running") : t("export.start")}
               </button>
             </div>
           </div>
@@ -1905,12 +1784,12 @@ export default function App() {
             <div className="liquid-glass-header">
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <IconUpload />
-                <h2>Anteprima Importazione</h2>
+                <h2>{t("import.title")}</h2>
               </div>
               <button 
                 className="liquid-glass-close-btn" 
                 onClick={() => setShowImportPreviewModal(false)}
-                title="Chiudi"
+                title={t("common.close")}
               >
                 &times;
               </button>
@@ -1918,8 +1797,7 @@ export default function App() {
 
             <div style={{ display: "flex", flexDirection: "column", gap: "16px", margin: "10px 0" }}>
               <p style={{ fontSize: "13px", color: "var(--text-2)", lineHeight: "1.4" }}>
-                Il file di backup contiene un totale di <strong>{importPreviewData.totalCards}</strong> carte nella libreria. 
-                Scegli se importare tutto o se selezionare album specifici. L'importazione estenderà i dati correnti senza sovrascriverli.
+                {t("import.intro", { cards: importPreviewData.totalCards })}
               </p>
 
               <div className="option-card-grid">
@@ -1927,15 +1805,15 @@ export default function App() {
                   className={`option-card ${importType === "all" ? "active" : ""}`}
                   onClick={() => setImportType("all")}
                 >
-                  <span className="option-card-title">Importa Tutto</span>
-                  <span className="option-card-desc">Importa l'intera collezione ({importPreviewData.binders.length} album e {importPreviewData.totalCards} carte).</span>
+                  <span className="option-card-title">{t("import.all")}</span>
+                  <span className="option-card-desc">{t("import.allDesc", { binders: importPreviewData.binders.length, cards: importPreviewData.totalCards })}</span>
                 </div>
                 <div 
                   className={`option-card ${importType === "selected" ? "active" : ""}`}
                   onClick={() => setImportType("selected")}
                 >
-                  <span className="option-card-title">Seleziona Album</span>
-                  <span className="option-card-desc">Scegli quali raccoglitori del backup vuoi importare nel database locale.</span>
+                  <span className="option-card-title">{t("export.select")}</span>
+                  <span className="option-card-desc">{t("import.selectDesc")}</span>
                 </div>
               </div>
 
@@ -1943,7 +1821,7 @@ export default function App() {
                 <div className="selection-container">
                   <div className="selection-header">
                     <span style={{ fontSize: "11px", fontWeight: "700", textTransform: "uppercase", color: "var(--text-3)" }}>
-                      Album da importare ({selectedImportBinders.size}/{importPreviewData.binders.length})
+                      {t("import.list", { selected: selectedImportBinders.size, total: importPreviewData.binders.length })}
                     </span>
                     <div style={{ display: "flex", gap: "8px" }}>
                       <button 
@@ -1951,20 +1829,20 @@ export default function App() {
                         style={{ fontSize: "11px", background: "none", border: "none", color: "var(--accent-text || #6366f1)", cursor: "pointer" }}
                         onClick={() => setSelectedImportBinders(new Set(importPreviewData.binders.map(b => b.id)))}
                       >
-                        Seleziona Tutti
+                        {t("common.selectAll")}
                       </button>
                       <button 
                         className="btn-text" 
                         style={{ fontSize: "11px", background: "none", border: "none", color: "var(--text-3)", cursor: "pointer" }}
                         onClick={() => setSelectedImportBinders(new Set())}
                       >
-                        Deseleziona Tutti
+                        {t("common.deselectAll")}
                       </button>
                     </div>
                   </div>
                   <div className="selection-list">
                     {importPreviewData.binders.length === 0 ? (
-                      <div className="selection-empty">Nessun album trovato nel backup.</div>
+                      <div className="selection-empty">{t("import.empty")}</div>
                     ) : (
                       importPreviewData.binders.map(b => {
                         const isChecked = selectedImportBinders.has(b.id);
@@ -1991,7 +1869,7 @@ export default function App() {
                               />
                               <span className="selection-row-name">{b.name}</span>
                             </div>
-                            <span className="selection-row-count">{b.cardsCount} carte</span>
+                            <span className="selection-row-count">{b.cardsCount} {t("app.cards")}</span>
                           </div>
                         );
                       })
@@ -2003,14 +1881,14 @@ export default function App() {
 
             <div className="modal-actions" style={{ marginTop: "12px" }}>
               <button className="btn btn-secondary" onClick={() => setShowImportPreviewModal(false)}>
-                Annulla
+                {t("common.cancel")}
               </button>
               <button 
                 className="btn btn-primary" 
                 onClick={executeImportBackup}
                 disabled={importType === "selected" && selectedImportBinders.size === 0}
               >
-                Conferma Importazione (Aggiungi {importType === "selected" ? selectedImportBinders.size : importPreviewData.binders.length} album)
+                {t("import.confirm", { count: importType === "selected" ? selectedImportBinders.size : importPreviewData.binders.length })}
               </button>
             </div>
           </div>
@@ -2027,14 +1905,16 @@ export default function App() {
           loading={searchLoading}
           error={searchError}
           downloadingIds={downloadingIds}
-          addedCardIds={linkingCard ? new Set() : addedCardIds}
-          linkingName={linkingCard?.name ?? null}
+          addedCardIds={addedCardIds}
+          title={pickTarget ? t("pick.searchTitle", { page: pickTarget.pageNum }) : null}
+          actionLabel={(card) => t(pickTarget ? "card.putInPocket" : "search.addToLibrary", { name: card.name })}
           onQueryChange={setSearchQuery}
           onGameChange={(game, language) => { setSearchGame(game); setSearchLanguage(language); setSearchResults([]); }}
           onLanguageChange={setSearchLanguage}
           onSearch={handleSearchOnline}
+          loadSets={api.listSets}
           onClose={closeSearch}
-          onAdd={linkingCard ? handleLinkOnlineCard : handleDownloadOnlineCard}
+          onAdd={handleDownloadOnlineCard}
         />
       )}
 
@@ -2044,11 +1924,10 @@ export default function App() {
           pocket={selectedPocket}
           binder={binder}
           libraryById={libraryById}
-          folders={folders}
           onClose={() => setSelectedPocket(null)}
           onUpdateSlots={handleUpdateSlots}
           onUploadFile={api.uploadFile}
-          reloadState={() => reload()}
+          onCardUpdated={upsertCards}
           onError={(message) => pushToast(message, "error")}
         />
       )}
@@ -2057,15 +1936,15 @@ export default function App() {
       {pdfState.isGenerating && (
         <div className="modal-backdrop" style={{ zIndex: 999 }}>
           <div className="modal" style={{ maxWidth: "340px", width: "100%", padding: "28px", display: "flex", flexDirection: "column", gap: "16px" }}>
-            <h3 style={{ margin: 0, fontSize: "16px", fontWeight: "600", color: "var(--text)" }}>Esportazione PDF</h3>
+            <h3 style={{ margin: 0, fontSize: "16px", fontWeight: "600", color: "var(--text)" }}>{t("pdf.title")}</h3>
             <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
               <div className="pdf-spinner" />
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: "13px", fontWeight: "500", color: "var(--text)" }}>
-                  Generazione album in corso...
+                  {t("pdf.generating")}
                 </div>
                 <div style={{ fontSize: "11px", color: "var(--text-3)", marginTop: "2px" }}>
-                  Pagina {pdfState.progress} di {pdfState.total}
+                  {t("pdf.pageOf", { page: pdfState.progress, total: pdfState.total })}
                 </div>
               </div>
             </div>
@@ -2083,579 +1962,30 @@ export default function App() {
         </div>
       )}
 
-      {/* === Liquid Glass Library Modal === */}
-      {showLibraryModal && (
-        <div className="liquid-glass-backdrop" onClick={(e) => { if (e.target === e.currentTarget) setShowLibraryModal(false); }}>
-          <div className="liquid-glass-modal" style={{ maxWidth: "1100px", width: "95vw", height: "85vh", maxHeight: "800px", display: "flex", flexDirection: "column" }}>
-            <div className="liquid-glass-header">
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <IconLibrary />
-                <h2>Gestione Libreria Carte</h2>
-              </div>
-              <button 
-                className="liquid-glass-close-btn" 
-                onClick={() => setShowLibraryModal(false)}
-                title="Chiudi"
-              >
-                &times;
-              </button>
-            </div>
-            
-            <div style={{ display: "flex", flex: 1, overflow: "hidden", minHeight: 0 }}>
-              {/* Modal Left Sidebar: Folders */}
-              <div style={{
-                width: "220px",
-                borderRight: "1px solid rgba(255, 255, 255, 0.08)",
-                paddingRight: "16px",
-                display: "flex",
-                flexDirection: "column",
-                gap: "12px",
-                overflowY: "auto",
-                minWidth: "180px"
-              }}>
-                <div style={{ fontSize: "11px", fontWeight: "700", textTransform: "uppercase", letterSpacing: "0.5px", color: "var(--text-3)" }}>
-                  Cartelle
-                </div>
-                
-                {/* Standard Views */}
-                <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                  <button 
-                    className={`folder-item-btn ${selectedModalFolder === "all" ? "active" : ""}`}
-                    onClick={() => setSelectedModalFolder("all")}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "8px",
-                      padding: "8px 12px",
-                      borderRadius: "8px",
-                      border: "none",
-                      background: selectedModalFolder === "all" ? "rgba(255,255,255,0.08)" : "transparent",
-                      color: selectedModalFolder === "all" ? "var(--text-1)" : "var(--text-2)",
-                      cursor: "pointer",
-                      textAlign: "left",
-                      fontSize: "12.5px"
-                    }}
-                  >
-                    <IconFolderOpen /> Tutte le carte ({library.length})
-                  </button>
-                  <button 
-                    className={`folder-item-btn ${selectedModalFolder === "none" ? "active" : ""}`}
-                    onClick={() => setSelectedModalFolder("none")}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "8px",
-                      padding: "8px 12px",
-                      borderRadius: "8px",
-                      border: "none",
-                      background: selectedModalFolder === "none" ? "rgba(255,255,255,0.08)" : "transparent",
-                      color: selectedModalFolder === "none" ? "var(--text-1)" : "var(--text-2)",
-                      cursor: "pointer",
-                      textAlign: "left",
-                      fontSize: "12.5px"
-                    }}
-                  >
-                    <IconFolder /> Senza Cartella ({folderCounts.unfiled})
-                  </button>
-                </div>
-                
-                <hr style={{ border: "none", borderTop: "1px solid rgba(255, 255, 255, 0.08)", margin: "4px 0" }} />
-                
-                {/* Custom Folders */}
-                <div style={{ display: "flex", flexDirection: "column", gap: "4px", flex: 1 }}>
-                  {folders.map(f => {
-                    const count = folderCounts.counts.get(f.id) ?? 0;
-                    return (
-                      <div 
-                        key={f.id}
-                        className={`folder-item-row ${selectedModalFolder === f.id ? "active" : ""}`}
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          padding: "4px 8px 4px 12px",
-                          borderRadius: "8px",
-                          background: selectedModalFolder === f.id ? "rgba(255,255,255,0.08)" : "transparent",
-                        }}
-                      >
-                        <button
-                          onClick={() => setSelectedModalFolder(f.id)}
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "8px",
-                            border: "none",
-                            background: "transparent",
-                            color: selectedModalFolder === f.id ? "var(--text-1)" : "var(--text-2)",
-                            cursor: "pointer",
-                            textAlign: "left",
-                            fontSize: "12.5px",
-                            flex: 1,
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace: "nowrap",
-                            padding: "4px 0"
-                          }}
-                        >
-                          <IconFolder /> {f.name} ({count})
-                        </button>
-                        
-                        <div className="folder-actions" style={{ display: "flex", gap: "2px" }}>
-                          <button 
-                            onClick={(e) => { e.stopPropagation(); handleRenameFolderPrompt(f); }}
-                            style={{ background: "transparent", border: "none", color: "var(--text-3)", cursor: "pointer", padding: "4px", fontSize: "11px" }}
-                            title="Rinomina"
-                          >
-                            ✏️
-                          </button>
-                          <button 
-                            onClick={(e) => { e.stopPropagation(); handleDeleteFolderConfirm(f.id); }}
-                            style={{ background: "transparent", border: "none", color: "var(--danger)", cursor: "pointer", padding: "4px", fontSize: "11px" }}
-                            title="Elimina cartella"
-                          >
-                            🗑️
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                  {folders.length === 0 && (
-                    <div style={{ fontSize: "11px", color: "var(--text-3)", textAlign: "center", padding: "12px 0", fontStyle: "italic" }}>
-                      Nessuna cartella creata
-                    </div>
-                  )}
-                </div>
-                
-                {/* Valore Folder counter */}
-                <div style={{
-                  padding: "12px",
-                  borderRadius: "10px",
-                  background: "rgba(255,255,255,0.02)",
-                  border: "1px solid rgba(255,255,255,0.06)",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "8px",
-                  marginTop: "auto"
-                }}>
-                  <div style={{ 
-                    display: "flex", 
-                    justifyContent: "space-between", 
-                    alignItems: "center",
-                    borderBottom: "1px dashed rgba(255, 255, 255, 0.06)",
-                    paddingBottom: "6px"
-                  }}>
-                    <div style={{ fontSize: "10px", fontWeight: "600", textTransform: "uppercase", color: "var(--text-3)", letterSpacing: "0.5px" }}>
-                      Valore Stimato
-                    </div>
-                    <div style={{ display: "flex", gap: "8px", fontSize: "11px" }}>
-                      <label style={{ display: "flex", alignItems: "center", gap: "3px", cursor: "pointer", color: "var(--text-1)" }}>
-                        <input 
-                          type="radio" 
-                          name="modalPricingActive" 
-                          checked={!pricingActive} 
-                          onChange={() => setPricingActive(false)} 
-                          style={{ accentColor: "var(--accent)", margin: 0 }} 
-                        /> Off
-                      </label>
-                      <label style={{ display: "flex", alignItems: "center", gap: "3px", cursor: "pointer", color: "var(--text-1)" }}>
-                        <input 
-                          type="radio" 
-                          name="modalPricingActive" 
-                          checked={pricingActive} 
-                          onChange={() => setPricingActive(true)} 
-                          style={{ accentColor: "var(--accent)", margin: 0 }} 
-                        /> On
-                      </label>
-                    </div>
-                  </div>
-                  <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "var(--text-2)" }}>
-                      <span>Libreria Totale:</span>
-                      <span style={{ fontWeight: "700", color: "var(--text-1)" }}>
-                        {pricingActive ? `${libraryValueAll.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €` : "disattivato"}
-                      </span>
-                    </div>
-                    {selectedModalFolder !== "all" && (
-                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "var(--text-2)" }}>
-                        <span>Cartella corr.:</span>
-                        <span style={{ fontWeight: "700", color: "var(--accent)" }}>
-                          {pricingActive ? `${libraryValueModal.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €` : "disattivato"}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Create Folder Button */}
-                <button 
-                  onClick={handleCreateFolderPrompt}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: "6px",
-                    padding: "8px 12px",
-                    borderRadius: "8px",
-                    background: "rgba(59, 130, 246, 0.1)",
-                    border: "1px solid rgba(59, 130, 246, 0.2)",
-                    color: "var(--accent)",
-                    cursor: "pointer",
-                    fontSize: "12px",
-                    fontWeight: "600",
-                    marginTop: "8px"
-                  }}
-                >
-                  <IconPlus /> Nuova Cartella
-                </button>
-              </div>
-              
-              {/* Modal Right Main Area: Cards Grid */}
-              <div style={{
-                flex: 1,
-                paddingLeft: "20px",
-                display: "flex",
-                flexDirection: "column",
-                gap: "16px",
-                overflow: "hidden"
-              }}>
-                {/* Top Action Bar */}
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px" }}>
-                  {/* Search inside library */}
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px", flex: 1, maxWidth: "320px" }}>
-                    <input 
-                      type="text" 
-                      placeholder="Cerca nella tua libreria..."
-                      value={librarySearchQuery}
-                      onChange={e => setLibrarySearchQuery(e.target.value)}
-                      style={{
-                        width: "100%",
-                        padding: "6px 12px",
-                        borderRadius: "8px",
-                        border: "1px solid rgba(255, 255, 255, 0.08)",
-                        background: "rgba(255, 255, 255, 0.04)",
-                        color: "var(--text-1)",
-                        fontSize: "12px"
-                      }}
-                    />
-                  </div>
-                  
-                  {/* Selection Action / Sposta & Elimina */}
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    {selectedCardsInModal.size > 0 && (
-                      <>
-                        <span style={{ fontSize: "11px", color: "var(--text-2)", marginRight: "4px" }}>
-                          {selectedCardsInModal.size} selezionate:
-                        </span>
-                        <select 
-                          onChange={(e) => {
-                            if (e.target.value !== "") {
-                              handleBatchMoveCards(e.target.value);
-                              e.target.value = "";
-                            }
-                          }}
-                          style={{
-                            padding: "6px 12px",
-                            borderRadius: "8px",
-                            border: "1px solid rgba(255, 255, 255, 0.08)",
-                            background: "rgba(255, 255, 255, 0.04)",
-                            color: "var(--text-1)",
-                            fontSize: "12px",
-                            cursor: "pointer"
-                          }}
-                        >
-                          <option value="" style={{ background: "#18181b" }}>Sposta in...</option>
-                          <option value="none" style={{ background: "#18181b" }}>Nessuna Cartella</option>
-                          {folders.map(f => (
-                            <option key={f.id} value={f.id} style={{ background: "#18181b" }}>{f.name}</option>
-                          ))}
-                        </select>
-                        <button 
-                          onClick={handleBatchDeleteCards}
-                          style={{
-                            padding: "6px 12px",
-                            borderRadius: "8px",
-                            background: "rgba(239, 68, 68, 0.1)",
-                            border: "1px solid rgba(239, 68, 68, 0.2)",
-                            color: "#ef4444",
-                            cursor: "pointer",
-                            fontSize: "12px",
-                            fontWeight: "600"
-                          }}
-                        >
-                          Elimina
-                        </button>
-                        <button 
-                          onClick={() => setSelectedCardsInModal(new Set())}
-                          style={{
-                            padding: "6px 12px",
-                            borderRadius: "8px",
-                            background: "rgba(255, 255, 255, 0.05)",
-                            border: "1px solid rgba(255, 255, 255, 0.1)",
-                            color: "var(--text-2)",
-                            cursor: "pointer",
-                            fontSize: "12px"
-                          }}
-                        >
-                          Deseleziona
-                        </button>
-                      </>
-                    )}
-                    
-                    {/* Add Cards directly */}
-                    <button 
-                      onClick={() => modalFileRef.current?.click()}
-                      style={{
-                        padding: "6px 12px",
-                        borderRadius: "8px",
-                        background: "var(--accent)",
-                        border: "none",
-                        color: "#fff",
-                        cursor: "pointer",
-                        fontSize: "12px",
-                        fontWeight: "600",
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "4px"
-                      }}
-                    >
-                      <IconPlus /> Carica Immagine
-                    </button>
-                    <input 
-                      ref={modalFileRef} 
-                      type="file" 
-                      accept="image/*" 
-                      multiple
-                      hidden 
-                      onChange={(e) => { 
-                        if (e.target.files?.length) handleUploadMultiple(e.target.files);
-                        e.target.value = ""; 
-                      }} 
-                    />
-                  </div>
-                </div>
-                
-                {/* Cards Grid with Drag & Drop to Upload */}
-                <div 
-                  className="modal-card-grid-container"
-                  onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add("dragover"); }}
-                  onDragLeave={(e) => e.currentTarget.classList.remove("dragover")}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    e.currentTarget.classList.remove("dragover");
-                    if (e.dataTransfer.files?.length) handleUploadMultiple(e.dataTransfer.files);
-                  }}
-                  style={{
-                    flex: 1,
-                    overflowY: "auto",
-                    border: "2px dashed rgba(255, 255, 255, 0.05)",
-                    borderRadius: "12px",
-                    padding: "16px",
-                    background: "rgba(255, 255, 255, 0.01)",
-                    display: "flex",
-                    flexDirection: "column",
-                    position: "relative"
-                  }}
-                >
-                  {/* Grid of filtered cards */}
-                  <div style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))",
-                    gap: "16px"
-                  }}>
-                    {filteredModalCards.map(card => {
-                      const isSelected = selectedCardsInModal.has(card.id);
-                      return (
-                        <div 
-                          key={card.id}
-                          className="modal-card-thumb-wrapper"
-                          style={{
-                            position: "relative",
-                            aspectRatio: "2/3",
-                            borderRadius: "10px",
-                            overflow: "hidden",
-                            border: isSelected ? "2px solid var(--accent)" : "1px solid rgba(255,255,255,0.08)",
-                            background: "rgba(0,0,0,0.2)",
-                            cursor: card.cardUrl ? "pointer" : "default",
-                            transition: "all 0.2s"
-                          }}
-                          onClick={() => {
-                            if (card.cardUrl) {
-                              if (isValidHttpUrl(card.cardUrl)) window.open(card.cardUrl, "_blank", "noopener,noreferrer");
-                            }
-                          }}
-                        >
-                          <img 
-                            src={card.imagePath} 
-                            alt={card.name} 
-                            style={{ width: "100%", height: "100%", objectFit: "cover" }} 
-                            loading="lazy"
-                          />
-                          
-                          {/* Folder Name Badge */}
-                          {card.folderId && (
-                            <div style={{
-                              position: "absolute",
-                              top: "6px",
-                              left: "6px",
-                              background: "rgba(0,0,0,0.65)",
-                              backdropFilter: "blur(4px)",
-                              padding: "2px 6px",
-                              borderRadius: "4px",
-                              fontSize: "8.5px",
-                              color: "var(--accent)",
-                              fontWeight: "600",
-                              maxWidth: "80%",
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                              whiteSpace: "nowrap",
-                              border: "1px solid rgba(59,130,246,0.3)",
-                              zIndex: 8
-                            }}>
-                              📁 {folders.find(f => f.id === card.folderId)?.name || "Cartella"}
-                            </div>
-                          )}
-                          
-                          {/* Checkbox Overlay */}
-                          <div 
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelectedCardsInModal(prev => {
-                                const next = new Set(prev);
-                                if (next.has(card.id)) next.delete(card.id);
-                                else next.add(card.id);
-                                return next;
-                              });
-                            }}
-                            style={{
-                              position: "absolute",
-                              top: "6px",
-                              right: "6px",
-                              width: "22px",
-                              height: "22px",
-                              borderRadius: "4px",
-                              border: "1.5px solid #fff",
-                              background: isSelected ? "var(--accent)" : "rgba(0,0,0,0.6)",
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              color: "#fff",
-                              fontSize: "12px",
-                              fontWeight: "bold",
-                              zIndex: 15,
-                              cursor: "pointer"
-                            }}
-                          >
-                            {isSelected && "✓"}
-                          </div>
-                          
-                          {/* Price & Language Badges in Modal Grid */}
-                          {pricingActive && (
-                            <div 
-                              style={{
-                                position: "absolute",
-                                bottom: "6px",
-                                right: "6px",
-                                background: "rgba(59, 130, 246, 0.95)",
-                                padding: "2px 5px",
-                                borderRadius: "4px",
-                                fontSize: "8.5px",
-                                color: "#fff",
-                                fontWeight: "bold",
-                                pointerEvents: "none",
-                                boxShadow: "0 2px 5px rgba(0,0,0,0.5)",
-                                zIndex: 5
-                              }}
-                            >
-                              {cardPrice(card) !== null ? `${cardPrice(card).toFixed(2)} €` : "..."}
-                            </div>
-                          )}
-                          {pricingActive && card.language && card.language !== "-" && (
-                            <div 
-                              style={{
-                                position: "absolute",
-                                bottom: "6px",
-                                left: "6px",
-                                background: "rgba(0, 0, 0, 0.75)",
-                                padding: "2px 5px",
-                                borderRadius: "4px",
-                                fontSize: "8.5px",
-                                color: "#fff",
-                                fontWeight: "bold",
-                                pointerEvents: "none",
-                                boxShadow: "0 2px 5px rgba(0,0,0,0.5)",
-                                zIndex: 5
-                              }}
-                            >
-                              {card.language}
-                            </div>
-                          )}
-
-                          {/* Hover Overlay with Edit Details & Delete Buttons at the TOP */}
-                          <div 
-                            className="card-hover-actions"
-                            style={{
-                              position: "absolute",
-                              top: 0,
-                              left: 0,
-                              right: 0,
-                              background: "linear-gradient(to bottom, rgba(0,0,0,0.95), transparent)",
-                              padding: "36px 8px 16px 8px",
-                              display: "flex",
-                              gap: "4px",
-                              transition: "opacity 0.2s",
-                              zIndex: 10
-                            }}
-                            onClick={e => e.stopPropagation()}
-                          >
-                            <button 
-                              onClick={() => handleEditCardDetails(card)}
-                              style={{
-                                flex: 1,
-                                background: "rgba(255,255,255,0.15)",
-                                border: "none",
-                                borderRadius: "4px",
-                                color: "#fff",
-                                fontSize: "9px",
-                                padding: "3px 0",
-                                cursor: "pointer",
-                                fontWeight: "600"
-                              }}
-                            >
-                              Dettagli
-                            </button>
-                            <button 
-                              onClick={() => handleDeleteCard(card.id)}
-                              style={{
-                                background: "rgba(239,68,68,0.25)",
-                                border: "none",
-                                borderRadius: "4px",
-                                color: "#ef4444",
-                                fontSize: "9px",
-                                padding: "3px 6px",
-                                cursor: "pointer",
-                                fontWeight: "600"
-                              }}
-                            >
-                              Elimina
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  
-                  {filteredModalCards.length === 0 && (
-                    <div style={{ margin: "auto", color: "var(--text-3)", textAlign: "center", padding: "40px" }}>
-                      <div style={{ fontSize: "24px", marginBottom: "8px" }}>📂</div>
-                      <div style={{ fontSize: "13px" }}>Nessuna carta trovata in questa visualizzazione.</div>
-                      <div style={{ fontSize: "11px", marginTop: "4px" }}>Carica dei file trascinandoli qui, oppure cambia cartella.</div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+      {/* === Library dialog (management, or picker for an empty pocket) === */}
+      {(showLibraryModal || pickTarget) && (
+        <LibraryModal
+          library={library}
+          folders={folders}
+          folder={selectedModalFolder}
+          onFolderChange={setSelectedModalFolder}
+          sort={librarySort}
+          onSortChange={setLibrarySort}
+          pricingActive={pricingActive}
+          onPricingChange={setPricingActive}
+          pickLabel={pickTarget ? t("pick.libraryTitle", { page: pickTarget.pageNum }) : null}
+          onPick={stable.pick}
+          onSearchOnline={openPickerSearch}
+          onClose={() => { setShowLibraryModal(false); setPickTarget(null); }}
+          onCreateFolder={handleCreateFolderPrompt}
+          onRenameFolder={handleRenameFolderPrompt}
+          onDeleteFolder={handleDeleteFolderConfirm}
+          onBatchMove={handleBatchMoveCards}
+          onBatchDelete={handleBatchDeleteCards}
+          onUpload={stable.upload}
+          onEdit={stable.editCard}
+          onDelete={stable.deleteCard}
+        />
       )}
 
       {editingCard && (
@@ -2674,16 +2004,18 @@ export default function App() {
           onDragLeave={handleDetailDragLeave}
           onDrop={handleDetailImageDrop}
           onDownloadImage={handleDownloadCardImage}
-          onLinkOnline={openLinkSearch}
         />
       )}
 
       {/* === Toast Notifications === */}
-      <div className="toast-container">
-        {toasts.map((t) => (
-          <div key={t.id} className={"toast toast-" + t.type}>
-            <span>{t.message}</span>
-            <button className="toast-close" onClick={() => dismissToast(t.id)} title="Chiudi">&times;</button>
+      <div className="toast-container" role="status" aria-live="polite">
+        {toasts.map((toast) => (
+          <div key={toast.id} className={"toast toast-" + toast.type}>
+            <span>{toast.message}</span>
+            {toast.action && (
+              <button className="toast-action" onClick={() => { toast.action.run(); dismissToast(toast.id); }}>{toast.action.label}</button>
+            )}
+            <button className="toast-close" onClick={() => dismissToast(toast.id)} title={t("common.close")}>&times;</button>
           </div>
         ))}
       </div>
@@ -2691,13 +2023,13 @@ export default function App() {
       {/* === Confirm Dialog === */}
       {confirmDialog && (
         <div className="liquid-glass-backdrop" style={{ zIndex: 2000 }} onClick={() => { confirmDialog.resolve(false); setConfirmDialog(null); }}>
-          <div className="liquid-glass-modal" style={{ maxWidth: "400px" }} onClick={(e) => e.stopPropagation()}>
+          <div className="liquid-glass-modal compact" role="alertdialog" aria-modal="true" aria-label={t("common.confirm")} onClick={(e) => e.stopPropagation()}>
             <div className="liquid-glass-header">
-              <h2>Conferma</h2>
+              <h2>{t("common.confirm")}</h2>
             </div>
-            <p style={{ fontSize: "13px", color: "var(--text-2)", lineHeight: "1.5", margin: "16px 0" }}>{confirmDialog.message}</p>
+            <p style={{ fontSize: "13px", color: "var(--text-2)", lineHeight: "1.5", margin: 0 }}>{confirmDialog.message}</p>
             <div className="modal-actions">
-              <button className="btn btn-secondary" onClick={() => { confirmDialog.resolve(false); setConfirmDialog(null); }}>Annulla</button>
+              <button className="btn btn-secondary" onClick={() => { confirmDialog.resolve(false); setConfirmDialog(null); }}>{t("common.cancel")}</button>
               <button className="btn btn-primary" style={{ background: "var(--danger)", borderColor: "var(--danger)" }} onClick={() => { confirmDialog.resolve(true); setConfirmDialog(null); }}>{confirmDialog.confirmLabel}</button>
             </div>
           </div>
@@ -2707,14 +2039,13 @@ export default function App() {
       {/* === Prompt Dialog === */}
       {promptDialog && (
         <div className="liquid-glass-backdrop" style={{ zIndex: 2000 }} onClick={() => { promptDialog.resolve(null); setPromptDialog(null); }}>
-          <div className="liquid-glass-modal" style={{ maxWidth: "400px" }} onClick={(e) => e.stopPropagation()}>
+          <div className="liquid-glass-modal compact" role="dialog" aria-modal="true" aria-label={promptDialog.title} onClick={(e) => e.stopPropagation()}>
             <div className="liquid-glass-header">
               <h2>{promptDialog.title}</h2>
             </div>
             <input
               type="text"
               className="detail-input"
-              style={{ marginTop: "16px" }}
               placeholder={promptDialog.placeholder}
               defaultValue={promptDialog.initialValue}
               autoFocus
@@ -2725,9 +2056,9 @@ export default function App() {
                 }
               }}
             />
-            <div className="modal-actions" style={{ marginTop: "16px" }}>
-              <button className="btn btn-secondary" onClick={() => { promptDialog.resolve(null); setPromptDialog(null); }}>Annulla</button>
-              <button className="btn btn-primary" onClick={(e) => { const input = e.currentTarget.closest(".liquid-glass-modal").querySelector("input"); promptDialog.resolve(input.value); setPromptDialog(null); }}>Conferma</button>
+            <div className="modal-actions">
+              <button className="btn btn-secondary" onClick={() => { promptDialog.resolve(null); setPromptDialog(null); }}>{t("common.cancel")}</button>
+              <button className="btn btn-primary" onClick={(e) => { const input = e.currentTarget.closest(".liquid-glass-modal").querySelector("input"); promptDialog.resolve(input.value); setPromptDialog(null); }}>{t("common.confirm")}</button>
             </div>
           </div>
         </div>

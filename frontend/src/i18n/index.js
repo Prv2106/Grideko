@@ -1,0 +1,49 @@
+import it from "./it.json";
+import en from "./en.json";
+
+/** UI languages: dictionary and number/date locale. Add a language by adding a dictionary with the same keys. */
+export const LANGUAGES = {
+  it: { label: "Italiano", locale: "it-IT", strings: it },
+  en: { label: "English", locale: "en-GB", strings: en },
+};
+
+const STORAGE_KEY = "grideko.language";
+const listeners = new Set();
+
+function initialLanguage() {
+  const stored = localStorage.getItem(STORAGE_KEY);
+  if (stored) return stored;
+  // First launch: follow the system language, English for anything but Italian.
+  return navigator.language?.toLowerCase().startsWith("it") ? "it" : "en";
+}
+
+let current = initialLanguage();
+if (!LANGUAGES[current]) throw new Error(`Unsupported UI language: ${current}`);
+
+export function getLanguage() {
+  return current;
+}
+
+export function locale() {
+  return LANGUAGES[current].locale;
+}
+
+/** Persists the language and notifies subscribers (main.jsx remounts the app). */
+export function setLanguage(language) {
+  if (!LANGUAGES[language]) throw new Error(`Unsupported UI language: ${language}`);
+  localStorage.setItem(STORAGE_KEY, language);
+  current = language;
+  for (const listener of listeners) listener(language);
+}
+
+export function onLanguageChange(listener) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** Translated string for `key`, with `{name}` placeholders filled from `vars`. A missing key is a bug: it throws. */
+export function t(key, vars) {
+  const text = LANGUAGES[current].strings[key];
+  if (text === undefined) throw new Error(`Missing ${current} translation: ${key}`);
+  return vars ? text.replace(/\{(\w+)\}/g, (match, name) => (name in vars ? String(vars[name]) : match)) : text;
+}

@@ -1,4 +1,5 @@
 // Pure card helpers shared by the UI, PDF export and tests.
+import { locale, t } from "../i18n/index.js";
 
 export function detectLanguageFromName(name) {
   if (!name) return "-";
@@ -30,6 +31,11 @@ export function detectLanguageFromName(name) {
   return "-";
 }
 
+// Only cards added from online search carry a link and a refreshed price; local photos are plain cardboard.
+export function isOnlineCard(card) {
+  return Boolean(card.game && card.externalId);
+}
+
 export function isValidHttpUrl(value) {
   if (!value) return false;
   try {
@@ -47,10 +53,27 @@ export function cardPrice(card) {
 }
 
 export function formatEuro(value) {
-  return `${Number(value).toLocaleString("it-IT", {
+  return `${Number(value).toLocaleString(locale(), {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })} €`;
+}
+
+/** Small preview (backend /thumbs) for grids and pockets; PDF and editors keep the original. */
+export function thumbUrl(card) {
+  if (!card.imagePath.startsWith("/media/")) throw new Error(`Unexpected image path: ${card.imagePath}`);
+  return `/thumbs/${card.imagePath.slice("/media/".length)}`;
+}
+
+/** Price badge text: formatted price, or "n/a" when the source has none. */
+export function priceLabel(card) {
+  const price = cardPrice(card);
+  return price === null ? t("price.none") : formatEuro(price);
+}
+
+/** Key shared by library cards and online search results to mark already-added cards; the same print in another language is a different card. */
+export function onlineKey(card) {
+  return `${card.game}:${card.externalId}:${String(card.language).toUpperCase()}`;
 }
 
 export function sumCardPrices(cards) {
@@ -60,4 +83,18 @@ export function sumCardPrices(cards) {
     if (price !== null) total += price;
   }
   return total;
+}
+
+const LANGUAGE_NAMES = { EN: "English", IT: "Italian", FR: "French", DE: "German", JA: "Japanese", "ZH-CN": "Chinese" };
+
+/** Web search for a Cardmarket listing of the card: providers give no reliable Cardmarket page URL. */
+export function cardSearchUrl(card) {
+  const language = LANGUAGE_NAMES[String(card.language).toUpperCase()];
+  const query = [card.name, card.set, card.number, language, "cardmarket"].filter(Boolean).join(" ");
+  return `https://www.google.com/search?q=${encodeURIComponent(query)}`;
+}
+
+/** Price badge tooltip: provider prices are per Cardmarket product (not per language or condition), or how to fill a missing one. */
+export function priceHint(card) {
+  return t(cardPrice(card) === null ? "price.missingHint" : "price.hint");
 }

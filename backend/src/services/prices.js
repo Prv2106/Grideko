@@ -24,8 +24,9 @@ export function createPricesService({ store, fetchImpl = fetch }) {
 
     const fetched = new Map();
     for (const [game, provider] of Object.entries(PROVIDERS)) {
-      const ids = [...new Set(linked.filter((card) => card.game === game).map((card) => card.externalId))];
-      if (ids.length > 0) fetched.set(game, await provider.prices(fetchImpl, ids));
+      // One lookup per provider id; the language picks the provider catalog (see providers.js).
+      const lookups = new Map(linked.filter((card) => card.game === game).map((card) => [card.externalId, { externalId: card.externalId, language: card.language }]));
+      if (lookups.size > 0) fetched.set(game, await provider.prices(fetchImpl, [...lookups.values()]));
     }
 
     const updatedAt = new Date().toISOString();

@@ -129,6 +129,38 @@ test("selective import maps folder ids and only imports requested binders", () =
   assert.equal(otherBinder.name, "Second");
 }));
 
+test("backups carry shelves: selective export keeps used ones, import merges by name", () => withContext(async (context) => {
+  const pokemon = (await context.json("/api/shelves", "POST", { name: "Pokémon" })).body;
+  await context.json("/api/shelves", "POST", { name: "Unused" });
+  const binder = (await context.json("/api/binders", "POST", { name: "Base", rows: 3, cols: 3, shelfId: pokemon.id })).body;
+
+  const exportResponse = await fetch(`${context.baseUrl}/api/backup/export?binderIds=${binder.id}`);
+  assert.equal(exportResponse.status, 200);
+  const zipBuffer = Buffer.from(await exportResponse.arrayBuffer());
+  async function importSelected() {
+    const form = new FormData();
+    form.append("backup", new Blob([zipBuffer], { type: "application/zip" }), "backup.zip");
+    const preview = await context.request("/api/backup/preview", { method: "POST", body: form });
+    assert.equal(preview.status, 200);
+    return context.json("/api/backup/import", "POST", { importToken: preview.body.importToken, importType: "selected", binderIds: [binder.id] });
+  }
+
+  // Same name already present: the imported binder lands on the existing shelf.
+  assert.equal((await importSelected()).status, 200);
+  let state = (await context.request("/api/state")).body;
+  assert.equal(state.shelves.length, 3);
+  assert.equal(state.binders[1].shelfId, pokemon.id);
+
+  // Renamed locally: the backup's shelf comes back as a new one.
+  await context.json(`/api/shelves/${pokemon.id}`, "PUT", { name: "Carte" });
+  assert.equal((await importSelected()).status, 200);
+  state = (await context.request("/api/state")).body;
+  const restored = state.shelves.find((shelf) => shelf.name === "Pokémon");
+  assert.ok(restored);
+  assert.equal(state.shelves.filter((shelf) => shelf.name === "Unused").length, 1, "unused shelves are not exported");
+  assert.equal(state.binders[2].shelfId, restored.id);
+}));
+
 test("full backup preserves soft-deleted binders on import", () => withContext(async (context) => {
   const binder = await createBinder(context);
   const card = await createCard(context, "Deleted binder card");

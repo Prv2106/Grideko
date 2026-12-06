@@ -40,8 +40,17 @@ export function validateGrid(rows, cols) {
   };
 }
 
-export function validateColor(value) {
-  if (value === undefined || value === null || value === "") return "#0f0f11";
+/** Cards added from a provider search; everything else is a local photo. */
+export function isOnlineCard(card) {
+  return Boolean(card.game && card.externalId);
+}
+
+export const DEFAULT_COVER_COLOR = "#0f0f11";
+export const DEFAULT_POCKET_COLOR = "#0d0d0f";
+
+/** Hex color; an omitted value takes the given default. */
+export function validateColor(value, defaultValue = DEFAULT_COVER_COLOR) {
+  if (value === undefined || value === null || value === "") return defaultValue;
   assertRequest(typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value), "color must be a hex value");
   return value;
 }

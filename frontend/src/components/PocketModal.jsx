@@ -1,10 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api/client.js";
-import { cardPrice, isValidHttpUrl } from "../utils/cards.js";
+import { cardPrice, isOnlineCard, isValidHttpUrl, priceLabel, thumbUrl } from "../utils/cards.js";
+import { t } from "../i18n/index.js";
 import VisualCropper from "./VisualCropper.jsx";
 
-export default function PocketModal({ pocket, binder, libraryById, folders = [], onClose, onUpdateSlots, onUploadFile, reloadState, onError }) {
+export default function PocketModal({ pocket, binder, libraryById, onClose, onUpdateSlots, onUploadFile, onCardUpdated, onError }) {
   const fileInputRef = useRef(null);
+  // Slider edits are saved shortly after the last change (mouse, touch or keyboard);
+  // a pending save is flushed when the dialog closes.
+  const pendingCropSave = useRef(null);
+  const cropSaveTimer = useRef(0);
+  useEffect(() => () => {
+    clearTimeout(cropSaveTimer.current);
+    pendingCropSave.current?.();
+  }, []);
   const page = binder.pages.find((p) => p.id === pocket.pageId);
   const slotVal = page ? page.slots[String(pocket.slotIdx)] : null;
 
@@ -68,7 +77,7 @@ export default function PocketModal({ pocket, binder, libraryById, folders = [],
     try {
       const trimmedUrl = localCardUrl.trim();
       if (trimmedUrl && !isValidHttpUrl(trimmedUrl)) {
-        setLinkError("Inserisci un URL http o https valido");
+        setLinkError(t("pocket.invalidUrl"));
         setIsSavingLink(false);
         return;
       }
@@ -82,18 +91,17 @@ export default function PocketModal({ pocket, binder, libraryById, folders = [],
       } else {
         const parsedPrice = parseFloat(localPrice.replace(",", "."));
         if (isNaN(parsedPrice) || parsedPrice < 0) {
-          setLinkError("Inserisci un prezzo valido");
+          setLinkError(t("pocket.invalidPrice"));
           setIsSavingLink(false);
           return;
         }
         payload.lowPrice = parsedPrice;
       }
       
-      await api.updateLibraryCard(currentCard.id, payload);
-      await reloadState();
+      onCardUpdated(await api.updateLibraryCard(currentCard.id, payload));
     } catch (err) {
       console.error("Failed to save card link:", err);
-      setLinkError("Errore durante il salvataggio. Riprova.");
+      setLinkError(t("pocket.saveFailed"));
     } finally {
       setIsSavingLink(false);
     }
@@ -105,53 +113,58 @@ export default function PocketModal({ pocket, binder, libraryById, folders = [],
   const maxC = binder.cols - col;
   const maxR = binder.rows - row;
 
-  async function saveCrop(newScale, newX, newY, newRotate) {
-    const newSlots = { ...page.slots };
-    const currentValue = newSlots[String(pocket.slotIdx)];
-    const cardId = typeof currentValue === "object" ? currentValue.cardId : (currentValue || null);
-    if (!cardId) return;
-
-    newSlots[String(pocket.slotIdx)] = {
-      ...(typeof currentValue === "object" ? currentValue : {}),
-      cardId,
-      spanC,
-      spanR,
-      scale: newScale,
-      offsetX: newX,
-      offsetY: newY,
-      rotate: newRotate,
-    };
-    try {
-      await onUpdateSlots(pocket.pageId, newSlots);
-    } catch (error) {
-      onError?.("Errore nel salvataggio del ritaglio: " + error.message);
-    }
+  function saveCrop(newScale, newX, newY, newRotate) {
+    // Updater form: reads the latest slots even when called after the dialog closed.
+    onUpdateSlots(pocket.pageId, (slots) => {
+      const currentValue = slots[String(pocket.slotIdx)];
+      const cardId = typeof currentValue === "object" ? currentValue?.cardId : currentValue;
+      if (!cardId) return null;
+      return {
+        ...slots,
+        [pocket.slotIdx]: {
+          ...(typeof currentValue === "object" ? currentValue : {}),
+          cardId,
+          spanC,
+          spanR,
+          scale: newScale,
+          offsetX: newX,
+          offsetY: newY,
+          rotate: newRotate,
+        },
+      };
+    });
   }
 
   const handleSliderChange = (type, val) => {
-    if (type === "scale") setLocalScale(val);
-    if (type === "offsetX") setLocalOffsetX(val);
-    if (type === "offsetY") setLocalOffsetY(val);
-    if (type === "rotate") setLocalRotate(val);
+    const next = { scale: localScale, offsetX: localOffsetX, offsetY: localOffsetY, rotate: localRotate, [type]: val };
+    setLocalScale(next.scale);
+    setLocalOffsetX(next.offsetX);
+    setLocalOffsetY(next.offsetY);
+    setLocalRotate(next.rotate);
+    clearTimeout(cropSaveTimer.current);
+    pendingCropSave.current = () => {
+      pendingCropSave.current = null;
+      saveCrop(next.scale, next.offsetX, next.offsetY, next.rotate);
+    };
+    cropSaveTimer.current = setTimeout(() => pendingCropSave.current?.(), 250);
   };
 
-  const handleSliderRelease = () => {
-    saveCrop(localScale, localOffsetX, localOffsetY, localRotate);
-  };
-
-  async function handleResetCrop() {
+  function handleResetCrop() {
+    clearTimeout(cropSaveTimer.current);
+    pendingCropSave.current = null;
     setLocalScale(1);
     setLocalOffsetX(0);
     setLocalOffsetY(0);
     setLocalRotate(0);
-    await saveCrop(1, 0, 0, 0);
+    saveCrop(1, 0, 0, 0);
   }
 
-  async function handleVisualCropSave(croppedDataUrl) {
+  async function handleVisualCropSave(croppedFile) {
     if (!currentCard) return;
     setShowCropper(false);
     try {
-      const updatedCard = await api.replaceCardImage(currentCard.id, croppedDataUrl);
+      const updatedCard = await api.updateCardImage(currentCard.id, croppedFile);
+      onCardUpdated(updatedCard);
       const newSlots = { ...page.slots };
       const currentValue = newSlots[String(pocket.slotIdx)];
       newSlots[String(pocket.slotIdx)] = {
@@ -165,10 +178,9 @@ export default function PocketModal({ pocket, binder, libraryById, folders = [],
         rotate: 0,
       };
       await onUpdateSlots(pocket.pageId, newSlots);
-      await reloadState();
       onClose();
     } catch (error) {
-      onError?.("Errore nella sostituzione dell'immagine: " + error.message);
+      onError?.(t("pocket.replaceFailed", { message: error.message }));
     }
   }
 
@@ -193,7 +205,7 @@ export default function PocketModal({ pocket, binder, libraryById, folders = [],
     try {
       await onUpdateSlots(pocket.pageId, newSlots);
     } catch (error) {
-      onError?.("Errore nel ridimensionamento della carta: " + error.message);
+      onError?.(t("pocket.resizeFailed", { message: error.message }));
     }
   }
 
@@ -204,7 +216,7 @@ export default function PocketModal({ pocket, binder, libraryById, folders = [],
       await onUpdateSlots(pocket.pageId, newSlots);
       onClose();
     } catch (error) {
-      onError?.("Errore nella rimozione della carta: " + error.message);
+      onError?.(t("pocket.removeFailed", { message: error.message }));
     }
   }
 
@@ -214,25 +226,29 @@ export default function PocketModal({ pocket, binder, libraryById, folders = [],
     if (!file || !file.type.startsWith("image/")) return;
     try {
       const card = await onUploadFile(file);
+      onCardUpdated(card);
       const newSlots = { ...page.slots };
       const currentValue = newSlots[String(pocket.slotIdx)];
       newSlots[String(pocket.slotIdx)] = currentValue && typeof currentValue === "object"
         ? { ...currentValue, cardId: card.id }
         : card.id;
       await onUpdateSlots(pocket.pageId, newSlots);
-      await reloadState();
       onClose();
     } catch (error) {
-      onError?.("Errore nel caricamento dell'immagine: " + error.message);
+      onError?.(t("pocket.uploadFailed", { message: error.message }));
     }
   }
 
+  // Unsaved link/price edits survive an accidental click outside the dialog.
+  const savedPrice = currentCard?.lowPrice !== null && currentCard?.lowPrice !== undefined ? String(currentCard.lowPrice) : "";
+  const isDirty = Boolean(currentCard) && (localCardUrl !== (currentCard.cardUrl || "") || localPrice !== savedPrice);
+
   return (
-    <div className="liquid-glass-backdrop" onClick={onClose}>
-      <div className="liquid-glass-modal" style={{ maxWidth: "640px", height: "auto", maxHeight: "90vh" }} onClick={(e) => e.stopPropagation()}>
+    <div className="liquid-glass-backdrop" onClick={() => { if (!isDirty) onClose(); }}>
+      <div className="liquid-glass-modal" role="dialog" aria-modal="true" aria-label={t("pocket.manage")} style={{ maxWidth: "640px", height: "auto", maxHeight: "90vh" }} onClick={(e) => e.stopPropagation()}>
         <div className="liquid-glass-header">
-          <h2>Gestisci Tasca (Pag. {pocket.pageNum}, Riga {row + 1} Col {col + 1})</h2>
-          <button className="liquid-glass-close-btn" onClick={onClose} title="Chiudi">&times;</button>
+          <h2>{t("pocket.title", { page: pocket.pageNum, row: row + 1, col: col + 1 })}</h2>
+          <button className="liquid-glass-close-btn" onClick={onClose} title={t("common.close")}>&times;</button>
         </div>
         
         <div className="liquid-pocket-body" style={{ display: "block", overflow: "hidden" }}>
@@ -251,7 +267,8 @@ export default function PocketModal({ pocket, binder, libraryById, folders = [],
                 >
                   {currentCard ? (
                     <img 
-                      src={currentCard.imagePath} 
+                      src={thumbUrl(currentCard)} 
+                      decoding="async"
                       style={{ 
                         transform: `scale(${localScale}) translate(${localOffsetX}%, ${localOffsetY}%) rotate(${localRotate}deg)`,
                         transition: "none"
@@ -265,7 +282,7 @@ export default function PocketModal({ pocket, binder, libraryById, folders = [],
                 
                 <div style={{ width: "100%", textAlign: "center" }}>
                   <div style={{ fontWeight: "700", fontSize: "14px", color: "var(--text-1)", marginBottom: "8px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {currentCard ? currentCard.name : "Tasca vuota"}
+                    {currentCard ? currentCard.name : t("pocket.empty")}
                   </div>
                   
                   <div style={{ display: "flex", flexDirection: "column", gap: "8px", width: "100%" }}>
@@ -277,11 +294,11 @@ export default function PocketModal({ pocket, binder, libraryById, folders = [],
                       onChange={handleDirectUpload} 
                     />
                     <button className="btn btn-sm btn-primary" style={{ width: "100%", justifyContent: "center", fontSize: "11px", padding: "5px 12px" }} onClick={() => fileInputRef.current?.click()}>
-                      Carica Immagine
+                      {t("libraryModal.uploadImage")}
                     </button>
                     {currentCard && (
                       <button className="btn btn-sm btn-danger" style={{ width: "100%", justifyContent: "center", fontSize: "11px", padding: "5px 12px", background: "rgba(239,68,68,0.15)", borderColor: "var(--danger)", color: "var(--danger)" }} onClick={handleRemove}>
-                        Rimuovi Carta
+                        {t("pocket.removeCard")}
                       </button>
                     )}
                   </div>
@@ -294,7 +311,7 @@ export default function PocketModal({ pocket, binder, libraryById, folders = [],
                   <>
                     {/* Card Spanning Options */}
                     <div className="field">
-                      <label style={{ fontSize: "12px", fontWeight: "600", color: "var(--text-1)", display: "block", marginBottom: "6px" }}>Dimensioni Spanning (Card Art / Jumbo)</label>
+                      <label style={{ fontSize: "12px", fontWeight: "600", color: "var(--text-1)", display: "block", marginBottom: "6px" }}>{t("pocket.span")}</label>
                       <div style={{ display: "flex", gap: "6px" }}>
                         <button 
                           type="button" 
@@ -302,37 +319,37 @@ export default function PocketModal({ pocket, binder, libraryById, folders = [],
                           onClick={() => handleSetSpan(1, 1)}
                           style={{ flex: 1, fontSize: "10px", padding: "6px 4px", textAlign: "center" }}
                         >
-                          1x1 (Normale)
+                          {t("pocket.span1x1")}
                         </button>
                         <button 
                           type="button" 
                           disabled={maxC < 2}
                           className={"grid-preset" + (spanC === 2 && spanR === 1 ? " active" : "")}
                           onClick={() => handleSetSpan(2, 1)}
-                          title={maxC < 2 ? "Spazio insufficiente a destra" : ""}
+                          title={maxC < 2 ? t("pocket.noRoomRight") : ""}
                           style={{ flex: 1, fontSize: "10px", padding: "6px 4px", textAlign: "center" }}
                         >
-                          2x1 (Orizz.)
+                          {t("pocket.span2x1")}
                         </button>
                         <button 
                           type="button" 
                           disabled={maxR < 2}
                           className={"grid-preset" + (spanC === 1 && spanR === 2 ? " active" : "")}
                           onClick={() => handleSetSpan(1, 2)}
-                          title={maxR < 2 ? "Spazio insufficiente in basso" : ""}
+                          title={maxR < 2 ? t("pocket.noRoomBelow") : ""}
                           style={{ flex: 1, fontSize: "10px", padding: "6px 4px", textAlign: "center" }}
                         >
-                          1x2 (Vert.)
+                          {t("pocket.span1x2")}
                         </button>
                         <button 
                           type="button" 
                           disabled={maxC < 2 || maxR < 2}
                           className={"grid-preset" + (spanC === 2 && spanR === 2 ? " active" : "")}
                           onClick={() => handleSetSpan(2, 2)}
-                          title={maxC < 2 || maxR < 2 ? "Spazio insufficiente" : ""}
+                          title={maxC < 2 || maxR < 2 ? t("pocket.noRoom") : ""}
                           style={{ flex: 1, fontSize: "10px", padding: "6px 4px", textAlign: "center" }}
                         >
-                          2x2 (Jumbo)
+                          {t("pocket.span2x2")}
                         </button>
                       </div>
                     </div>
@@ -346,7 +363,7 @@ export default function PocketModal({ pocket, binder, libraryById, folders = [],
                           style={{ fontSize: "11px", padding: "5px 10px", flex: 1, justifyContent: "center" }}
                           onClick={() => setShowCropper(true)}
                         >
-                          Ritaglia Visivamente
+                          {t("pocket.visualCrop")}
                         </button>
                         <button 
                           type="button" 
@@ -354,14 +371,14 @@ export default function PocketModal({ pocket, binder, libraryById, folders = [],
                           style={{ padding: "5px 10px", fontSize: "11px" }}
                           onClick={handleResetCrop}
                         >
-                          Reset Ritaglio
+                          {t("pocket.resetCrop")}
                         </button>
                       </div>
                       
                       <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
                         <div>
                           <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "var(--text-2)", marginBottom: "3px" }}>
-                            <span>Zoom ({Math.round(localScale * 100)}%)</span>
+                            <span>{t("pocket.zoom", { value: Math.round(localScale * 100) })}</span>
                           </div>
                           <input 
                             type="range" 
@@ -370,15 +387,13 @@ export default function PocketModal({ pocket, binder, libraryById, folders = [],
                             step="0.05" 
                             value={localScale} 
                             onChange={(e) => handleSliderChange("scale", parseFloat(e.target.value))}
-                            onMouseUp={handleSliderRelease}
-                            onTouchEnd={handleSliderRelease}
                             style={{ width: "100%", accentColor: "var(--accent)" }} 
                           />
                         </div>
 
                         <div>
                           <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "var(--text-2)", marginBottom: "3px" }}>
-                            <span>Sposta X ({Math.round(localOffsetX)}%)</span>
+                            <span>{t("pocket.moveX", { value: Math.round(localOffsetX) })}</span>
                           </div>
                           <input 
                             type="range" 
@@ -387,15 +402,13 @@ export default function PocketModal({ pocket, binder, libraryById, folders = [],
                             step="1" 
                             value={localOffsetX} 
                             onChange={(e) => handleSliderChange("offsetX", parseFloat(e.target.value))}
-                            onMouseUp={handleSliderRelease}
-                            onTouchEnd={handleSliderRelease}
                             style={{ width: "100%", accentColor: "var(--accent)" }} 
                           />
                         </div>
 
                         <div>
                           <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "var(--text-2)", marginBottom: "3px" }}>
-                            <span>Sposta Y ({Math.round(localOffsetY)}%)</span>
+                            <span>{t("pocket.moveY", { value: Math.round(localOffsetY) })}</span>
                           </div>
                           <input 
                             type="range" 
@@ -404,15 +417,13 @@ export default function PocketModal({ pocket, binder, libraryById, folders = [],
                             step="1" 
                             value={localOffsetY} 
                             onChange={(e) => handleSliderChange("offsetY", parseFloat(e.target.value))}
-                            onMouseUp={handleSliderRelease}
-                            onTouchEnd={handleSliderRelease}
                             style={{ width: "100%", accentColor: "var(--accent)" }} 
                           />
                         </div>
 
                         <div>
                           <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "var(--text-2)", marginBottom: "3px" }}>
-                            <span>Rotazione ({Math.round(localRotate)}°)</span>
+                            <span>{t("pocket.rotation", { value: Math.round(localRotate) })}</span>
                           </div>
                           <input 
                             type="range" 
@@ -421,24 +432,22 @@ export default function PocketModal({ pocket, binder, libraryById, folders = [],
                             step="1" 
                             value={localRotate} 
                             onChange={(e) => handleSliderChange("rotate", parseFloat(e.target.value))}
-                            onMouseUp={handleSliderRelease}
-                            onTouchEnd={handleSliderRelease}
                             style={{ width: "100%", accentColor: "var(--accent)" }} 
                           />
                         </div>
                       </div>
                     </div>
 
-                    {/* Card Link Section */}
-                    <div style={{ background: "rgba(255,255,255,0.02)", padding: "12px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.04)" }}>
+                    {/* Link and price: online cards only, local photos are plain cardboard */}
+                    {isOnlineCard(currentCard) && <div style={{ background: "rgba(255,255,255,0.02)", padding: "12px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.04)" }}>
                       <form onSubmit={handleSaveCardUrl} style={{ display: "flex", gap: "12px", flexDirection: "column" }}>
                         <div>
                           <label style={{ fontSize: "12px", fontWeight: "600", color: "var(--text-1)", display: "block", marginBottom: "6px" }}>
-                            Link Carta
+                            {t("cardEdit.link")}
                           </label>
                           <input 
                             type="text" 
-                            placeholder="Incolla il link (es. https://...)"
+                            placeholder={t("pocket.linkPlaceholder")}
                             value={localCardUrl}
                             onChange={(e) => setLocalCardUrl(e.target.value)}
                             style={{
@@ -457,12 +466,12 @@ export default function PocketModal({ pocket, binder, libraryById, folders = [],
 
                         <div>
                           <label style={{ fontSize: "12px", fontWeight: "600", color: "var(--text-1)", display: "block", marginBottom: "6px" }}>
-                            Prezzo Minimo (€)
+                            {t("cardEdit.price")}
                           </label>
                           <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
                             <input 
                               type="text" 
-                              placeholder="Inserisci prezzo manualmente (es. 0.15)..."
+                              placeholder={t("pocket.pricePlaceholder")}
                               value={localPrice}
                               onChange={(e) => setLocalPrice(e.target.value)}
                               style={{
@@ -482,11 +491,11 @@ export default function PocketModal({ pocket, binder, libraryById, folders = [],
                               style={{ padding: "6px 12px", fontSize: "11px", display: "flex", alignItems: "center", justifyContent: "center", minWidth: "100px" }}
                               disabled={isSavingLink}
                             >
-                              {isSavingLink ? "Salvataggio..." : "Salva Dati"}
+                              {isSavingLink ? t("crop.saving") : t("pocket.saveData")}
                             </button>
                           </div>
                           <div style={{ fontSize: "10px", color: "var(--text-3)", marginTop: "4px" }}>
-                            Inserisci manualmente il prezzo minimo della carta.
+                            {t("price.hint")} {t("price.editable")}
                           </div>
                         </div>
                         
@@ -497,17 +506,17 @@ export default function PocketModal({ pocket, binder, libraryById, folders = [],
                         )}
                         {cardPrice(currentCard) !== null && (
                           <div style={{ fontSize: "11px", color: "var(--accent)", fontWeight: "600", marginTop: "2px" }}>
-                            Prezzo attuale salvato: {cardPrice(currentCard).toFixed(2)} €
+                            {t("pocket.savedPrice", { price: priceLabel(currentCard) })}
                           </div>
                         )}
                       </form>
-                    </div>
+                    </div>}
                   </>
                 ) : (
                   <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", minHeight: "220px", color: "var(--text-3)", textAlign: "center", padding: "24px", background: "rgba(255,255,255,0.02)", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.04)" }}>
                     <div style={{ fontSize: "28px", marginBottom: "10px" }}>📷</div>
                     <div style={{ fontSize: "12px", fontWeight: "500", lineHeight: "1.5" }}>
-                      Trascina una carta dalla libreria principale in questo slot dell'album, oppure carica un'immagine dal disco per personalizzare questa tasca.
+                      {t("pocket.emptyHint")}
                     </div>
                   </div>
                 )}
@@ -517,7 +526,7 @@ export default function PocketModal({ pocket, binder, libraryById, folders = [],
         </div>
 
         <div className="liquid-glass-pocket-footer" style={{ display: "flex", justifyContent: "flex-end", marginTop: "12px" }}>
-          <button type="button" className="btn btn-primary" onClick={onClose} style={{ padding: "8px 24px", fontSize: "12px" }}>Chiudi</button>
+          <button type="button" className="btn btn-primary" onClick={onClose} style={{ padding: "8px 24px", fontSize: "12px" }}>{t("common.close")}</button>
         </div>
       </div>
 

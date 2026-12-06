@@ -2,9 +2,21 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { DEFAULT_POCKET_COLOR, isOnlineCard } from "./validation.js";
+
+export const DEFAULT_SHELF_NAME = "Raccoglitori";
+
+function createDefaultShelf() {
+  return { id: randomUUID(), name: DEFAULT_SHELF_NAME, createdAt: new Date().toISOString() };
+}
 
 export function createEmptyState() {
-  return { binders: [], library: [], recentlyDeleted: [], folders: [] };
+  return { binders: [], library: [], recentlyDeleted: [], folders: [], shelves: [createDefaultShelf()] };
+}
+
+/** Pre-3.1 databases have no shelves; createStore keeps a copy before migrating them. */
+export function isPreShelvesState(data) {
+  return data && typeof data === "object" && data.shelves === undefined;
 }
 
 /**
@@ -14,13 +26,24 @@ export function createEmptyState() {
  */
 export function normalizeState(data) {
   assert(data && typeof data === "object" && !Array.isArray(data), "Database root must be an object");
+  // 3.1 migration: every binder lives on a shelf; older data gets one default shelf.
+  if (data.shelves === undefined) data.shelves = [createDefaultShelf()];
   for (const key of Object.keys(createEmptyState())) {
     if (data[key] === undefined) data[key] = [];
     assert(Array.isArray(data[key]), `Database field "${key}" must be an array`);
   }
 
-  for (const binder of data.binders) {
+  assert(data.shelves.length > 0, "Database must contain at least one shelf");
+  for (const shelf of data.shelves) {
+    assert(typeof shelf?.id === "string" && typeof shelf?.name === "string", "Shelf is invalid");
+  }
+  const shelfIds = new Set(data.shelves.map((shelf) => shelf.id));
+  for (const binder of [...data.binders, ...data.recentlyDeleted]) {
     assert(typeof binder?.id === "string", "Binder is missing an id");
+    // Binders created before 3.1 have no pocket color.
+    binder.pocketColor ??= DEFAULT_POCKET_COLOR;
+    binder.shelfId ??= data.shelves[0].id;
+    assert(shelfIds.has(binder.shelfId), `Binder ${binder.id} is on an unknown shelf`);
     assert(typeof binder?.name === "string", `Binder ${binder?.id} is missing a name`);
     assert(Array.isArray(binder.pages), `Binder ${binder.id} has invalid pages`);
     for (const page of binder.pages) {
@@ -43,6 +66,11 @@ export function normalizeState(data) {
         card.game ??= "pokemon";
       }
       delete card.pokemontcgId;
+    }
+    // 3.1: local photos are plain cardboard; only online cards carry a link and a price.
+    if (!isOnlineCard(card)) {
+      card.cardUrl = null;
+      card.lowPrice = null;
     }
   }
   for (const folder of data.folders) {
@@ -106,6 +134,10 @@ export function createStore(dbFile) {
       data = JSON.parse(fs.readFileSync(dbFile, "utf8"));
     } catch (error) {
       throw new Error(`Database file is corrupt: ${dbFile}`, { cause: error });
+    }
+    if (isPreShelvesState(data)) {
+      const copy = path.join(path.dirname(dbFile), "binders.pre-3.1.json");
+      if (!fs.existsSync(copy)) fs.copyFileSync(dbFile, copy);
     }
     normalizeState(data);
     cache = { ino: stat.ino, mtimeMs: stat.mtimeMs, size: stat.size, data };

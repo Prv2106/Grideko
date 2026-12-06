@@ -1,13 +1,15 @@
-import { useMemo, useRef, useState } from "react";
+import { memo, useMemo, useRef, useState } from "react";
 import { IconTrash } from "./icons.jsx";
-import { cardPrice, detectLanguageFromName, formatEuro, isValidHttpUrl, sumCardPrices } from "../utils/cards.js";
+import { priceHint, detectLanguageFromName, formatEuro, isOnlineCard, isValidHttpUrl, priceLabel, sumCardPrices, thumbUrl } from "../utils/cards.js";
 import { computeCoveredCells, parseSlotInfo, swapSlots } from "../utils/slots.js";
+import { t } from "../i18n/index.js";
 
 /**
  * Renders one binder page and handles card drops, swaps, spans and pockets.
  * `libraryById` is a Map so lookups stay O(1) even for large collections.
+ * Memoized: App passes stable callbacks, so only pages whose props change re-render.
  */
-export default function PagePanel({
+function PagePanel({
   binder,
   page,
   libraryById,
@@ -18,6 +20,7 @@ export default function PagePanel({
   showDelete,
   onPocketClick,
   onPocketDoubleClick,
+  onRemoveCard,
   pricingActive,
 }) {
   const [dragOver, setDragOver] = useState(null);
@@ -83,19 +86,11 @@ export default function PagePanel({
     });
   }
 
-  function removeCard(slotIndex) {
-    onUpdateSlots(page.id, (previous) => {
-      const next = { ...previous };
-      delete next[slotIndex];
-      return next;
-    });
-  }
-
   return (
     <div className="page-panel">
       <div className="page-top-bar">
         <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-          <span className="page-label">Pagina {page.pageNumber}</span>
+          <span className="page-label">{t("page.label", { number: page.pageNumber })}</span>
           {pricingActive && (
             <span
               style={{
@@ -109,7 +104,7 @@ export default function PagePanel({
                 letterSpacing: "0.5px",
               }}
             >
-              Valore: {formatEuro(pageValue)}
+              {t("page.value", { value: formatEuro(pageValue) })}
             </span>
           )}
         </div>
@@ -118,7 +113,7 @@ export default function PagePanel({
             className="btn btn-sm"
             style={{ fontSize: 10, padding: "3px 8px" }}
             onClick={() => onDeletePage(page.id)}
-            title="Elimina pagina"
+            title={t("page.delete")}
           >
             <IconTrash />
           </button>
@@ -131,7 +126,6 @@ export default function PagePanel({
           const card = slotInfo ? libraryById.get(slotInfo.cardId) : null;
           const spanC = slotInfo ? slotInfo.spanC : 1;
           const spanR = slotInfo ? slotInfo.spanR : 1;
-          const price = cardPrice(card);
 
           return (
             <div
@@ -160,7 +154,7 @@ export default function PagePanel({
               }}
               onClick={() => {
                 if (isDraggingRef.current) return;
-                onPocketClick(index);
+                onPocketClick(page, index, Boolean(card));
               }}
               onDoubleClick={(event) => {
                 if (!card) return;
@@ -171,16 +165,17 @@ export default function PagePanel({
               {card && (
                 <>
                   <img
-                    src={card.imagePath}
+                    src={thumbUrl(card)}
                     alt={card.name}
                     draggable="false"
+                    decoding="async"
                     style={{
                       transform:
                         `scale(${slotInfo.scale || 1}) translate(${slotInfo.offsetX || 0}%, ${slotInfo.offsetY || 0}%) rotate(${slotInfo.rotate || 0}deg)`,
                       transformOrigin: "center center",
                     }}
                   />
-                  {pricingActive && card.cardUrl && (
+                  {pricingActive && isOnlineCard(card) && (
                     <>
                       <div
                         className="pocket-lang-badge"
@@ -188,7 +183,7 @@ export default function PagePanel({
                           event.stopPropagation();
                           if (isValidHttpUrl(card.cardUrl)) window.open(card.cardUrl, "_blank", "noopener,noreferrer");
                         }}
-                        title="Apri link"
+                        title={t("page.openLink")}
                       >
                         {card.language || detectLanguageFromName(card.name)}
                       </div>
@@ -198,9 +193,9 @@ export default function PagePanel({
                           event.stopPropagation();
                           if (isValidHttpUrl(card.cardUrl)) window.open(card.cardUrl, "_blank", "noopener,noreferrer");
                         }}
-                        title="Apri link"
+                        title={priceHint(card)}
                       >
-                        {price !== null ? `${price.toFixed(2)} €` : "..."}
+                        {priceLabel(card)}
                       </div>
                     </>
                   )}
@@ -209,10 +204,10 @@ export default function PagePanel({
                       className="pocket-remove-btn"
                       onClick={(event) => {
                         event.stopPropagation();
-                        removeCard(String(index));
+                        onRemoveCard(page.id, String(index));
                       }}
                     >
-                      Rimuovi
+                      {t("pocket.remove")}
                     </button>
                   </div>
                 </>
@@ -224,3 +219,5 @@ export default function PagePanel({
     </div>
   );
 }
+
+export default memo(PagePanel);

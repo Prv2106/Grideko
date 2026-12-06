@@ -53,6 +53,21 @@ test("renames binders and updates cover color", () => withContext(async (context
   assert.equal(invalidColor.status, 400);
 }));
 
+test("creates binders with a pocket color and updates it", () => withContext(async (context) => {
+  const binder = await createBinder(context);
+  assert.equal(binder.pocketColor, "#0d0d0f");
+  const custom = await context.json("/api/binders", "POST", { name: "Red", rows: 3, cols: 3, pocketColor: "#b91c1c" });
+  assert.equal(custom.body.pocketColor, "#b91c1c");
+
+  const recolor = await context.json(`/api/binders/${binder.id}/pocket-color`, "PUT", { pocketColor: "#1e40af" });
+  assert.equal(recolor.status, 200);
+  assert.equal(recolor.body.pocketColor, "#1e40af");
+  const invalid = await context.json(`/api/binders/${binder.id}/pocket-color`, "PUT", { pocketColor: "blue" });
+  assert.equal(invalid.status, 400);
+  const missing = await context.json("/api/binders/nope/pocket-color", "PUT", { pocketColor: "#1e40af" });
+  assert.equal(missing.status, 404);
+}));
+
 test("duplicates binders with fresh binder and page ids", () => withContext(async (context) => {
   const binder = await createBinder(context);
   await context.json(`/api/binders/${binder.id}/pages`, "POST", {});

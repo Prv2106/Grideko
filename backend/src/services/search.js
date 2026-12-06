@@ -42,6 +42,28 @@ function similarity(a, b) {
   return 1 - levenshtein(left, right) / maxLength;
 }
 
+// A trailing "4/102", "#4" or "004" in the search box is the card number.
+const NUMBER_TOKEN = /^(#\w+|\w*\d\w*\/\w+|\d+)$/;
+
+/** Splits free text such as "charizard 4/102" into a name and a card number. */
+export function parseQuery(text) {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  const number = words.length > 0 && NUMBER_TOKEN.test(words.at(-1)) ? words.pop() : "";
+  return { name: words.join(" "), number };
+}
+
+/** Comparable card number: lower case, no "#", no "/total", no leading zeros. */
+export function normalizeNumber(value) {
+  return value.toLowerCase().replace(/^#/, "").split("/")[0].replace(/(^|\D)0+(?=\d)/g, "$1");
+}
+
+/** "4" matches "4", "004", "CC004" and "LOB-004"; "cc4" matches only "CC004". */
+export function matchesNumber(cardNumber, wanted) {
+  const card = normalizeNumber(cardNumber);
+  const target = normalizeNumber(wanted);
+  return card === target || card.replace(/^\D+/, "") === target;
+}
+
 function writeFileAtomic(filePath, contents) {
   const temporary = `${filePath}.${randomUUID()}.tmp`;
   fs.writeFileSync(temporary, contents);
@@ -176,22 +198,39 @@ export function createSearchService({ config, fetchImpl = fetch }) {
     searchCache.set(key, { timestamp: Date.now(), data });
   }
 
-  router.get("/cards/search", wrap(async (req, res) => {
-    const query = String(req.query.q ?? "").trim();
-    assertRequest(query.length > 0 && query.length <= 100, "q must contain between 1 and 100 characters");
+  function requireProvider(req) {
     const game = String(req.query.game ?? "");
     const provider = providerFor(game);
     const language = String(req.query.lang ?? "").trim().toLowerCase();
     assertRequest(provider.languages.includes(language), `Unsupported language for ${game}: ${language}`);
+    return { game, provider, language };
+  }
 
-    const cacheKey = `${game}:${language}:${query.toLowerCase()}`;
+  router.get("/cards/sets", wrap(async (req, res) => {
+    const { provider, language } = requireProvider(req);
+    res.json({ data: await provider.sets({ fetchImpl, cache: providerCache }, language) });
+  }));
+
+  router.get("/cards/search", wrap(async (req, res) => {
+    const text = String(req.query.q ?? "").trim();
+    const setId = String(req.query.set ?? "").trim();
+    assertRequest(text.length <= 100 && setId.length <= 120, "q or set is too long");
+    const parsed = parseQuery(text);
+    const number = String(req.query.number ?? "").trim() || parsed.number;
+    assertRequest(number.length <= 20, "number is too long");
+    assertRequest(parsed.name || setId, "Provide a card name or a set");
+    const { game, provider, language } = requireProvider(req);
+
+    const cacheKey = JSON.stringify([game, language, parsed.name.toLowerCase(), setId, number.toLowerCase()]);
     const cached = readSearchCache(cacheKey);
-    if (cached) return res.json({ data: cached });
+    if (cached) return res.json(cached);
 
-    // Pokémon names are localized per market, so the query is translated first.
-    const upstreamQuery = game === "pokemon" ? await translateSearchQuery(query, language) : query;
-    const cards = await provider.search({ fetchImpl, cache: providerCache }, upstreamQuery, language);
-    const results = cards.map((card) => ({
+    // Pokémon names are localized per market, so the name is translated first.
+    const name = game === "pokemon" && parsed.name ? await translateSearchQuery(parsed.name, language) : parsed.name;
+    const cards = (await provider.search({ fetchImpl, cache: providerCache }, { name, setId, number: number && normalizeNumber(number) }, language))
+      .filter((card) => !number || matchesNumber(card.number, number));
+    // Cards the database has no picture for cannot be added; they are counted so the UI can say why.
+    const results = cards.filter((card) => card.imageUrl).map((card) => ({
       ...card,
       id: `${provider.source}:${card.externalId}:${language}`,
       game,
@@ -199,8 +238,9 @@ export function createSearchService({ config, fetchImpl = fetch }) {
       language: language.toUpperCase(),
       cardUrl: null,
     }));
-    writeSearchCache(cacheKey, results);
-    res.json({ data: results });
+    const payload = { data: results, withoutImage: cards.length - results.length };
+    writeSearchCache(cacheKey, payload);
+    res.json(payload);
   }));
 
   return router;

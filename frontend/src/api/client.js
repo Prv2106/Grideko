@@ -44,13 +44,19 @@ function jsonOptions(method, payload) {
 export const api = {
   getState: () => request("/api/state"),
 
-  createBinder: (name, rows, cols, color) =>
-    request("/api/binders", jsonOptions("POST", { name, rows, cols, color })),
+  createBinder: (name, rows, cols, color, pocketColor, shelfId) =>
+    request("/api/binders", jsonOptions("POST", { name, rows, cols, color, pocketColor, shelfId })),
+  moveBinderToShelf: (id, shelfId) => request(`/api/binders/${id}/shelf`, jsonOptions("PUT", { shelfId })),
+  createShelf: (name) => request("/api/shelves", jsonOptions("POST", { name })),
+  renameShelf: (id, name) => request(`/api/shelves/${id}`, jsonOptions("PUT", { name })),
+  deleteShelf: (id) => request(`/api/shelves/${id}`, { method: "DELETE" }),
   deleteBinder: (id) => request(`/api/binders/${id}`, { method: "DELETE" }),
   restoreBinder: (id) => request(`/api/binders/${id}/restore`, { method: "POST" }),
   permanentlyDeleteBinder: (id) => request(`/api/binders/${id}/permanent`, { method: "DELETE" }),
   updateBinderColor: (id, color) =>
     request(`/api/binders/${id}/color`, jsonOptions("PUT", { color })),
+  updatePocketColor: (id, pocketColor) =>
+    request(`/api/binders/${id}/pocket-color`, jsonOptions("PUT", { pocketColor })),
   renameBinder: (id, name) => request(`/api/binders/${id}`, jsonOptions("PUT", { name })),
   duplicateBinder: (id) => request(`/api/binders/${id}/duplicate`, { method: "POST" }),
 
@@ -76,8 +82,6 @@ export const api = {
     if (folderId) form.append("folderId", folderId);
     return request("/api/library/upload-multiple", { method: "POST", body: form });
   },
-  pasteImage: (imageBase64, name, folderId) =>
-    request("/api/library/paste", jsonOptions("POST", { imageBase64, name, folderId })),
   addOnlineCard: (card) =>
     request("/api/library/add-online", jsonOptions("POST", card)),
   updateCardImage: (id, file) => {
@@ -85,11 +89,8 @@ export const api = {
     form.append("image", file);
     return request(`/api/library/${id}/image`, { method: "POST", body: form });
   },
-  replaceCardImage: (id, imageBase64) =>
-    request(`/api/library/${id}/paste-image`, jsonOptions("POST", { imageBase64 })),
   deleteCard: (id) => request(`/api/library/${id}`, { method: "DELETE" }),
   deleteCards: (ids) => request("/api/library/batch-delete", jsonOptions("POST", { ids })),
-  linkCard: (id, link) => request(`/api/library/${id}/link`, jsonOptions("PUT", link)),
   updateLibraryCard: (id, data) => request(`/api/library/${id}`, jsonOptions("PUT", data)),
   updateLibraryBatch: (updates) => request("/api/library/batch", jsonOptions("PUT", { updates })),
 
@@ -97,8 +98,9 @@ export const api = {
   renameFolder: (id, name) => request(`/api/folders/${id}`, jsonOptions("PUT", { name })),
   deleteFolder: (id) => request(`/api/folders/${id}`, { method: "DELETE" }),
 
-  searchCards: (game, query, language) =>
-    request(`/api/cards/search?${new URLSearchParams({ game, q: query, lang: language })}`),
+  searchCards: ({ game, q, set, number, lang }) =>
+    request(`/api/cards/search?${new URLSearchParams({ game, q, set, number, lang })}`),
+  listSets: (game, lang) => request(`/api/cards/sets?${new URLSearchParams({ game, lang })}`),
   refreshPrices: (binderId) => request(`/api/binders/${binderId}/refresh-prices`, { method: "POST" }),
 
   exportBackup: (binderIds) => {

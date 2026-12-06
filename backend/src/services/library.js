@@ -12,6 +12,7 @@ import {
 } from "../media.js";
 import { USER_AGENT, providerFor } from "../providers.js";
 import {
+  isOnlineCard,
   optionalObjectId,
   optionalText,
   requireText,
@@ -81,7 +82,14 @@ function removeCardReferences(state, cardIds) {
   }
 }
 
+// Local photos are plain cardboard: link and price belong only to cards found online.
+function assertOnlineFields(card, fields) {
+  if (fields.cardUrl === undefined && fields.lowPrice === undefined) return;
+  assertRequest(isOnlineCard(card), "Link and price can only be set on cards added from online search");
+}
+
 function applyCardUpdate(card, body, state) {
+  assertOnlineFields(card, body);
   if (body.name !== undefined) card.name = requireText(body.name, "name");
   if (body.language !== undefined) card.language = validateLanguage(body.language);
   if (body.condition !== undefined) card.condition = validateCondition(body.condition);
@@ -200,6 +208,8 @@ export function createLibraryService({ store, config, fetchImpl = fetch }) {
 
     let card;
     try {
+      // Online cards arrive with their current price, so nobody has to press "Aggiorna Prezzi" first.
+      const lowPrice = (await provider.prices(fetchImpl, [{ externalId, language }])).get(externalId) ?? null;
       card = store.update((state) => {
         const folderId = resolveFolderId(state, req.body.folderId);
         const created = createCard({
@@ -211,6 +221,7 @@ export function createLibraryService({ store, config, fetchImpl = fetch }) {
           game: req.body.game,
           externalId,
         });
+        if (lowPrice !== null) Object.assign(created, { lowPrice, priceSource: provider.priceSource, priceUpdatedAt: new Date().toISOString() });
         state.library.unshift(created);
         return created;
       });
@@ -293,7 +304,9 @@ export function createLibraryService({ store, config, fetchImpl = fetch }) {
         assertRequest(update && typeof update === "object", "Each update must be an object");
         assertRequest(!seen.has(update.id), `Duplicate card update: ${update.id}`);
         seen.add(update.id);
-        return findCard(state, update.id);
+        const card = findCard(state, update.id);
+        assertOnlineFields(card, update);
+        return card;
       });
       const fields = req.body.updates.map((update) => {
         const normalized = {};
@@ -308,20 +321,6 @@ export function createLibraryService({ store, config, fetchImpl = fetch }) {
       return cards.length;
     });
     res.json({ ok: true, updatedCount: result });
-  }));
-
-  // Links an existing card (e.g. a pasted photo) to a provider card so price refresh can reach it.
-  router.put("/library/:id/link", wrap((req, res) => {
-    providerFor(req.body.game);
-    const externalId = requireText(req.body.externalId, "externalId", 200);
-    const language = validateLanguage(req.body.language);
-    const card = store.update((state) => {
-      const target = findCard(state, req.params.id);
-      Object.assign(target, { game: req.body.game, externalId });
-      if (language) target.language = language;
-      return target;
-    });
-    res.json(card);
   }));
 
   router.put("/library/:id", wrap((req, res) => {

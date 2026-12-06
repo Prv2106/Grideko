@@ -2,6 +2,7 @@ import express from "express";
 import { randomUUID } from "node:crypto";
 import { HttpError, assertRequest, wrap } from "../http.js";
 import {
+  DEFAULT_POCKET_COLOR,
   collectSlotCardIds,
   requireText,
   validateColor,
@@ -20,6 +21,12 @@ function assertReferencedCardsExist(state, slots) {
   for (const cardId of collectSlotCardIds(slots)) {
     assertRequest(libraryIds.has(cardId), `Slot references unknown card: ${cardId}`);
   }
+}
+
+function requireShelf(state, shelfId) {
+  if (shelfId === undefined || shelfId === null || shelfId === "") return state.shelves[0].id;
+  if (!state.shelves.some((shelf) => shelf.id === shelfId)) throw new HttpError(404, "Shelf not found");
+  return shelfId;
 }
 
 function renumberPages(binder) {
@@ -54,9 +61,13 @@ export function createBindersService({ store }) {
       rows,
       cols,
       color: validateColor(req.body.color),
+      pocketColor: validateColor(req.body.pocketColor, DEFAULT_POCKET_COLOR),
       pages: [{ id: randomUUID(), pageNumber: 1, slots: {} }],
     };
-    store.update((state) => state.binders.push(binder));
+    store.update((state) => {
+      binder.shelfId = requireShelf(state, req.body.shelfId);
+      state.binders.push(binder);
+    });
     res.status(201).json(binder);
   }));
 
@@ -64,6 +75,25 @@ export function createBindersService({ store }) {
     const binder = store.update((state) => {
       const target = findBinder(state, req.params.id);
       target.color = validateColor(req.body.color);
+      return target;
+    });
+    res.json(binder);
+  }));
+
+  router.put("/binders/:id/shelf", wrap((req, res) => {
+    const binder = store.update((state) => {
+      const target = findBinder(state, req.params.id);
+      assertRequest(typeof req.body.shelfId === "string" && req.body.shelfId, "shelfId is required");
+      target.shelfId = requireShelf(state, req.body.shelfId);
+      return target;
+    });
+    res.json(binder);
+  }));
+
+  router.put("/binders/:id/pocket-color", wrap((req, res) => {
+    const binder = store.update((state) => {
+      const target = findBinder(state, req.params.id);
+      target.pocketColor = validateColor(req.body.pocketColor, DEFAULT_POCKET_COLOR);
       return target;
     });
     res.json(binder);

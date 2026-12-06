@@ -1,8 +1,9 @@
-import { app, BrowserWindow, session, shell } from "electron";
+import { app, BrowserWindow, nativeImage, session, shell } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { createConfig, defaultDataDir } from "../backend/src/config.js";
 import { startServer } from "../backend/src/start.js";
+import { isAppUrl, isHttpUrl } from "./navigation.js";
 
 const dataDir = defaultDataDir();
 // Chromium profile files stay in their own subfolder, apart from the collection.
@@ -21,8 +22,11 @@ function migrateLegacyDataDir() {
 const CONTENT_SECURITY_POLICY =
   "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'";
 
-function isHttpUrl(url) {
-  return /^https?:\/\//i.test(url);
+// Grid and pocket previews: originals can be 2000×2800 px and 10+ MB each.
+function thumbnailer(buffer) {
+  const image = nativeImage.createFromBuffer(buffer);
+  if (image.isEmpty()) return null; // format not decodable by this platform: original is served
+  return image.resize({ width: 400, quality: "good" }).toJPEG(82);
 }
 
 async function createWindow() {
@@ -31,7 +35,7 @@ async function createWindow() {
     callback({ responseHeaders: { ...details.responseHeaders, "Content-Security-Policy": [CONTENT_SECURITY_POLICY] } });
   });
   // Port 0: the OS picks a free loopback port, so a busy 3001 never blocks startup.
-  const { url } = await startServer(createConfig({ dataDir, port: 0 }));
+  const { url } = await startServer(createConfig({ dataDir, port: 0, thumbnailer }));
 
   const window = new BrowserWindow({
     width: 1440,
@@ -49,7 +53,7 @@ async function createWindow() {
     return { action: "deny" };
   });
   window.webContents.on("will-navigate", (event, target) => {
-    if (target.startsWith(url)) return;
+    if (isAppUrl(target, url)) return;
     event.preventDefault();
     if (isHttpUrl(target)) shell.openExternal(target);
   });

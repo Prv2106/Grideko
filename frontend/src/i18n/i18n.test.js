@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+import { LANGUAGES, getLanguage, locale, onLanguageChange, setLanguage, t } from "./index.js";
+
+describe("i18n", () => {
+  it("every language has exactly the Italian keys", () => {
+    const keys = Object.keys(LANGUAGES.it.strings).sort();
+    for (const [code, { strings }] of Object.entries(LANGUAGES)) {
+      expect(Object.keys(strings).sort(), code).toEqual(keys);
+      for (const key of keys) expect(strings[key].trim(), `${code}:${key}`).not.toBe("");
+    }
+  });
+
+  it("keeps the same placeholders in every language", () => {
+    const placeholders = (text) => (text.match(/\{\w+\}/g) ?? []).sort();
+    for (const [key, text] of Object.entries(LANGUAGES.it.strings)) {
+      expect(placeholders(LANGUAGES.en.strings[key]), key).toEqual(placeholders(text));
+    }
+  });
+
+  it("translates, fills placeholders and persists the choice", () => {
+    const seen = [];
+    const stop = onLanguageChange((language) => seen.push(language));
+    setLanguage("en");
+    stop();
+    expect(getLanguage()).toBe("en");
+    expect(locale()).toBe("en-GB");
+    expect(localStorage.getItem("grideko.language")).toBe("en");
+    expect(t("page.label", { number: 3 })).toBe("Page 3");
+    expect(seen).toEqual(["en"]);
+  });
+
+  it("fails loudly on a missing key or an unknown language", () => {
+    expect(() => t("no.such.key")).toThrow(/Missing it translation/);
+    expect(() => setLanguage("xx")).toThrow(/Unsupported UI language/);
+  });
+});

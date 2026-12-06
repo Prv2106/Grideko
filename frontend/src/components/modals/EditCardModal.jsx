@@ -1,6 +1,8 @@
 import { IconDownload, IconUpload } from "../icons.jsx";
+import { isOnlineCard } from "../../utils/cards.js";
+import { t } from "../../i18n/index.js";
 
-/** Card detail editor with image replacement, link, price and metadata fields. */
+/** Card detail editor with image replacement and metadata; link and price only for online cards. */
 export default function EditCardModal({
   editingCard,
   form,
@@ -16,20 +18,29 @@ export default function EditCardModal({
   onDragLeave,
   onDrop,
   onDownloadImage,
-  onLinkOnline,
 }) {
+  const online = isOnlineCard(editingCard);
+  // A click outside never discards unsaved edits; the close button and Escape still do.
+  const isDirty =
+    form.name !== (editingCard.name || "") ||
+    form.cardUrl !== (editingCard.cardUrl || "") ||
+    String(form.lowPrice ?? "") !== String(editingCard.lowPrice ?? "") ||
+    form.language !== (editingCard.language || "-") ||
+    form.condition !== (editingCard.condition || "-") ||
+    form.description !== (editingCard.description || "") ||
+    (form.folderId || null) !== (editingCard.folderId || null);
   return (
-  <div className="liquid-glass-backdrop" style={{ zIndex: 1100 }} onClick={() => { if (!isSaving) onClose(); }}>
-    <div className="liquid-glass-modal" style={{ maxWidth: "720px", height: "80vh", maxHeight: "540px" }} onClick={e => e.stopPropagation()}>
+  <div className="liquid-glass-backdrop" style={{ zIndex: 1100 }} onClick={() => { if (!isSaving && !isDirty) onClose(); }}>
+    <div className="liquid-glass-modal" role="dialog" aria-modal="true" aria-label={t("cardEdit.title")} style={{ maxWidth: "720px", height: "80vh", maxHeight: "540px" }} onClick={e => e.stopPropagation()}>
       {isSaving && (
         <div className="detail-loading-overlay">
           <div className="liquid-glass-spinner-large"></div>
-          <div style={{ color: "var(--text-1)", fontSize: "14px", fontWeight: "600" }}>Salvataggio in corso...</div>
+          <div style={{ color: "var(--text-1)", fontSize: "14px", fontWeight: "600" }}>{t("common.saving")}</div>
         </div>
       )}
       
       <div className="liquid-glass-header">
-        <h2>Dettagli Carta</h2>
+        <h2>{t("cardEdit.title")}</h2>
         <button className="liquid-glass-close-btn" disabled={isSaving} onClick={onClose}>&times;</button>
       </div>
       
@@ -47,13 +58,13 @@ export default function EditCardModal({
             {!isSaving && (
               <div className="detail-image-overlay">
                 <IconUpload />
-                <div>Clicca, trascina o incolla un'immagine per sostituirla</div>
+                <div>{t("cardEdit.replaceImage")}</div>
               </div>
             )}
             {dragOver && (
               <div className="detail-drag-overlay">
                 <IconUpload />
-                <div>Rilascia per sostituire</div>
+                <div>{t("cardEdit.dropToReplace")}</div>
               </div>
             )}
           </div>
@@ -65,7 +76,7 @@ export default function EditCardModal({
             onChange={onImageSelect} 
           />
           <div style={{ fontSize: "10px", color: "var(--text-3)", textAlign: "center", marginBottom: "8px" }}>
-            Dimensione consigliata: 2:3 rapporto d'aspetto
+            {t("cardEdit.aspectHint")}
           </div>
           <button
             type="button"
@@ -73,7 +84,7 @@ export default function EditCardModal({
             style={{ width: "100%", justifyContent: "center", gap: "6px", display: "flex", alignItems: "center" }}
             onClick={() => onDownloadImage(form.imagePath || editingCard.imagePath, form.name)}
           >
-            <IconDownload /> Scarica Immagine
+            <IconDownload /> {t("cardEdit.downloadImage")}
           </button>
         </div>
 
@@ -81,7 +92,7 @@ export default function EditCardModal({
         <div className="card-detail-right">
           <form onSubmit={onSave} className="detail-form">
             <div className="detail-form-group full-width">
-              <label className="detail-label" htmlFor="card-name">Nome Carta</label>
+              <label className="detail-label" htmlFor="card-name">{t("cardEdit.name")}</label>
               <input 
                 id="card-name"
                 type="text"
@@ -93,35 +104,23 @@ export default function EditCardModal({
               />
             </div>
 
-            <div className="detail-form-group full-width">
-              <label className="detail-label" htmlFor="card-url">Link Carta</label>
-              <input 
-                id="card-url"
-                type="url"
-                placeholder="https://..."
-                className="detail-input"
-                value={form.cardUrl || ""}
-                onChange={e => setForm(prev => ({ ...prev, cardUrl: e.target.value }))}
-                disabled={isSaving}
-              />
-            </div>
-
-            <div className="detail-form-group full-width">
-              <span className="detail-label">Prezzo automatico</span>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px", color: "var(--text-2)" }}>
-                <span style={{ flex: 1 }}>
-                  {editingCard.externalId
-                    ? `Collegata: ${editingCard.game} ${editingCard.externalId}`
-                    : "Non collegata: il prezzo resta quello inserito a mano."}
-                </span>
-                <button type="button" className="btn" onClick={onLinkOnline} disabled={isSaving}>
-                  {editingCard.externalId ? "Cambia collegamento" : "Collega a carta online"}
-                </button>
+            {online && (
+              <div className="detail-form-group full-width">
+                <label className="detail-label" htmlFor="card-url">{t("cardEdit.link")}</label>
+                <input 
+                  id="card-url"
+                  type="url"
+                  placeholder="https://..."
+                  className="detail-input"
+                  value={form.cardUrl || ""}
+                  onChange={e => setForm(prev => ({ ...prev, cardUrl: e.target.value }))}
+                  disabled={isSaving}
+                />
               </div>
-            </div>
+            )}
 
             <div className="detail-form-group full-width">
-              <label className="detail-label" htmlFor="card-folder">Cartella</label>
+              <label className="detail-label" htmlFor="card-folder">{t("cardEdit.folder")}</label>
               <select 
                 id="card-folder"
                 className="detail-select"
@@ -129,7 +128,7 @@ export default function EditCardModal({
                 onChange={e => setForm(prev => ({ ...prev, folderId: e.target.value || null }))}
                 disabled={isSaving}
               >
-                <option value="">Nessuna Cartella</option>
+                <option value="">{t("library.noFolder")}</option>
                 {folders.map(f => (
                   <option key={f.id} value={f.id}>{f.name}</option>
                 ))}
@@ -139,7 +138,7 @@ export default function EditCardModal({
             {/* Card Metadata (Editable) */}
             <div className="detail-form-row">
               <div className="detail-form-group">
-                <label className="detail-label" htmlFor="card-condition">Condizione</label>
+                <label className="detail-label" htmlFor="card-condition">{t("cardEdit.condition")}</label>
                 <select 
                   id="card-condition"
                   className="detail-select"
@@ -158,7 +157,7 @@ export default function EditCardModal({
                 </select>
               </div>
               <div className="detail-form-group">
-                <label className="detail-label" htmlFor="card-language">Lingua</label>
+                <label className="detail-label" htmlFor="card-language">{t("cardEdit.language")}</label>
                 <select 
                   id="card-language"
                   className="detail-select"
@@ -167,35 +166,38 @@ export default function EditCardModal({
                   disabled={isSaving}
                 >
                   <option value="-">-</option>
-                  <option value="EN">Inglese</option>
-                  <option value="IT">Italiano</option>
-                  <option value="ZH-CN">Cinese-s</option>
-                  <option value="JA">Giapponese</option>
+                  <option value="EN">{t("lang.EN")}</option>
+                  <option value="IT">{t("lang.IT")}</option>
+                  <option value="ZH-CN">{t("lang.ZH-CN")}</option>
+                  <option value="JA">{t("lang.JA")}</option>
                 </select>
               </div>
             </div>
 
-            <div className="detail-form-group full-width">
-              <label className="detail-label" htmlFor="card-price">Prezzo Minimo (€)</label>
-              <input 
-                id="card-price"
-                type="number"
-                step="0.01"
-                min="0"
-                className="detail-input"
-                placeholder="0.00"
-                value={form.lowPrice !== undefined && form.lowPrice !== null ? form.lowPrice : ""}
-                onChange={e => setForm(prev => ({ ...prev, lowPrice: e.target.value === "" ? null : parseFloat(e.target.value) }))}
-                disabled={isSaving}
-              />
-            </div>
+            {online && (
+              <div className="detail-form-group full-width">
+                <label className="detail-label" htmlFor="card-price">{t("cardEdit.price")}</label>
+                <input 
+                  id="card-price"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  className="detail-input"
+                  placeholder="0.00"
+                  value={form.lowPrice !== undefined && form.lowPrice !== null ? form.lowPrice : ""}
+                  onChange={e => setForm(prev => ({ ...prev, lowPrice: e.target.value === "" ? null : parseFloat(e.target.value) }))}
+                  disabled={isSaving}
+                />
+                <p className="settings-hint">{t("price.hint")} {t("price.editable")}</p>
+              </div>
+            )}
 
             <div className="detail-form-group full-width" style={{ flex: 1, minHeight: "80px" }}>
-              <label className="detail-label" htmlFor="card-description">Descrizione / Note</label>
+              <label className="detail-label" htmlFor="card-description">{t("cardEdit.notes")}</label>
               <textarea 
                 id="card-description"
                 className="detail-textarea"
-                placeholder="Scrivi qui delle note per questa carta che rimarranno salvate..."
+                placeholder={t("cardEdit.notesPlaceholder")}
                 value={form.description || ""}
                 onChange={e => setForm(prev => ({ ...prev, description: e.target.value }))}
                 style={{ height: "100%", minHeight: "60px", resize: "none" }}
@@ -211,7 +213,7 @@ export default function EditCardModal({
                 style={{ flex: 1, padding: "10px", fontSize: "13px" }}
                 disabled={isSaving}
               >
-                Annulla
+                {t("common.cancel")}
               </button>
               <button 
                 type="submit"
@@ -219,7 +221,7 @@ export default function EditCardModal({
                 style={{ flex: 1, padding: "10px", fontSize: "13px" }}
                 disabled={isSaving}
               >
-                Salva
+                {t("common.save")}
               </button>
             </div>
           </form>

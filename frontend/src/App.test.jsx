@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import App from "./App.jsx";
+import { setLanguage } from "./i18n/index.js";
 
 const state = {
   binders: [{
@@ -9,6 +10,7 @@ const state = {
     rows: 3,
     cols: 3,
     color: "#0f0f11",
+    shelfId: "shelf-1",
     pages: [{ id: "page-1", pageNumber: 1, slots: {} }],
   }],
   library: [{
@@ -23,6 +25,10 @@ const state = {
   }],
   recentlyDeleted: [],
   folders: [],
+  shelves: [
+    { id: "shelf-1", name: "Pokémon", createdAt: "2024-01-01T00:00:00.000Z" },
+    { id: "shelf-2", name: "Yu-Gi-Oh!", createdAt: "2024-01-01T00:00:00.000Z" },
+  ],
 };
 
 function jsonResponse(payload, status = 200) {
@@ -40,12 +46,15 @@ afterEach(() => {
 });
 
 describe("App", () => {
+  // These tests exercise the binder view; the shelf has its own tests below.
+  beforeEach(() => localStorage.setItem("grideko.shelfOnStart", "false"));
+
   it("loads state and renders the binder workspace", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(state)));
     render(<App />);
 
     expect(await screen.findAllByText("Test Binder")).not.toHaveLength(0);
-    expect(screen.getByText("Libreria Carte")).toBeTruthy();
+    expect(screen.getByText("Libreria carte")).toBeTruthy();
     expect(screen.getByText("Pikachu")).toBeTruthy();
   });
 
@@ -57,5 +66,142 @@ describe("App", () => {
     expect(await screen.findByText(/Impossibile caricare i dati: Database unavailable/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Riprova" })).toBeTruthy();
     consoleError.mockRestore();
+  });
+
+  it("fills an empty pocket from the library picker, then undoes the removal", async () => {
+    const fetchMock = vi.fn(async (url, options = {}) => {
+      if (options.method === "PUT") return jsonResponse({ ok: true });
+      return jsonResponse(structuredClone(state));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { container } = render(<App />);
+    await screen.findAllByText("Test Binder");
+
+    // Empty pocket click opens the picker instead of the pocket editor.
+    fireEvent.click(container.querySelector(".pocket.empty"));
+    const picker = screen.getByRole("dialog", { name: /Scegli una carta per la tasca/ });
+    fireEvent.click(within(picker).getByTitle('Metti "Pikachu" nella tasca'));
+
+    expect(screen.queryByRole("dialog", { name: /Scegli una carta/ })).toBeNull();
+    const placed = container.querySelector(".pocket-grid img");
+    expect(placed.getAttribute("src")).toBe("/thumbs/pikachu.png");
+    await vi.waitFor(() => {
+      const put = fetchMock.mock.calls.find(([, options]) => options?.method === "PUT");
+      expect(JSON.parse(put[1].body)).toEqual({ slots: { 0: "card-1" } });
+    });
+
+    fireEvent.click(screen.getByText("Rimuovi"));
+    expect(container.querySelector(".pocket-grid img")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Annulla" }));
+    expect(container.querySelector(".pocket-grid img")).toBeTruthy();
+  });
+
+  it("keeps error toasts until dismissed", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const fetchMock = vi.fn(async (url, options = {}) => {
+        if (options.method === "POST") return jsonResponse({ error: "Disco pieno" }, 500);
+        return jsonResponse(structuredClone(state));
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      render(<App />);
+      await screen.findAllByText("Test Binder");
+      fireEvent.click(screen.getByRole("button", { name: /Pagina/ }));
+      expect(await screen.findByText(/Disco pieno/)).toBeTruthy();
+      vi.advanceTimersByTime(10000);
+      expect(screen.getByText(/Disco pieno/)).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("files pasted images in the Ritagli folder, creating it once", async () => {
+    const created = { id: "folder-clip", name: "Ritagli", createdAt: "2024-01-01T00:00:00.000Z" };
+    const fetchMock = vi.fn(async (url, options = {}) => {
+      if (url === "/api/folders") return jsonResponse(created, 201);
+      if (url === "/api/library/upload") {
+        return jsonResponse({ ...state.library[0], id: `pasted-${Math.random()}`, name: "Carta Incollata", folderId: options.body.get("folderId") }, 201);
+      }
+      return jsonResponse(structuredClone(state));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    await screen.findAllByText("Test Binder");
+
+    const paste = () => {
+      const event = new Event("paste", { cancelable: true });
+      const file = new File(["png"], "image.png", { type: "image/png" });
+      event.clipboardData = { items: [{ type: "image/png", getAsFile: () => file }] };
+      window.dispatchEvent(event);
+    };
+    paste();
+    await vi.waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => url === "/api/library/upload")).toHaveLength(1));
+    paste();
+    await vi.waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => url === "/api/library/upload")).toHaveLength(2));
+
+    expect(fetchMock.mock.calls.filter(([url]) => url === "/api/folders")).toHaveLength(1);
+    for (const [, options] of fetchMock.mock.calls.filter(([url]) => url === "/api/library/upload")) {
+      expect(options.body.get("folderId")).toBe("folder-clip");
+    }
+  });
+
+  it("renders in English when English is chosen", async () => {
+    setLanguage("en");
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(state)));
+    render(<App />);
+    expect(await screen.findAllByText("Test Binder")).not.toHaveLength(0);
+    expect(screen.getByText("Card library")).toBeTruthy();
+    expect(screen.getByText(/Refresh prices/)).toBeTruthy();
+    expect(screen.queryByText("Libreria carte")).toBeNull();
+  });
+
+  it("starts on the shelf by default and opens a binder from it", async () => {
+    localStorage.clear();
+    localStorage.setItem("grideko.animations", "false");
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(structuredClone(state))));
+    const { container } = render(<App />);
+    const spine = await screen.findByTitle('Apri "Test Binder"');
+    // The shelf fills the window: no sidebars, no starry background.
+    expect(within(screen.getByRole("region", { name: "Pokémon" })).getByTitle('Apri "Test Binder"')).toBe(spine);
+    expect(screen.getByRole("region", { name: "Yu-Gi-Oh!" })).toBeTruthy();
+    expect(container.querySelector(".sidebar")).toBeNull();
+    expect(screen.queryByText("Libreria carte")).toBeNull();
+    expect(container.querySelector(".antigravity-bg")).toBeNull();
+    fireEvent.click(spine);
+    expect(container.querySelector(".shelf")).toBeNull();
+    expect(container.querySelector(".binder-frame")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Torna allo scaffale" }));
+    expect(container.querySelector(".shelf")).toBeTruthy();
+  });
+
+  it("remembers the shelf and animation settings", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(structuredClone(state))));
+    render(<App />);
+    await screen.findAllByText("Test Binder");
+    fireEvent.click(screen.getByRole("button", { name: "Impostazioni" }));
+    const dialog = screen.getByRole("dialog", { name: "Impostazioni" });
+    expect(within(dialog).getByText("Nessun raccoglitore eliminato.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("switch", { name: "Scaffale all'avvio" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Animazioni" }));
+    expect(localStorage.getItem("grideko.shelfOnStart")).toBe("true");
+    expect(localStorage.getItem("grideko.animations")).toBe("false");
+  });
+
+  it("moves a binder to another shelf from the sidebar menu", async () => {
+    const fetchMock = vi.fn(async (url, options = {}) => {
+      if (url === "/api/binders/binder-1/shelf") return jsonResponse({ ...state.binders[0], shelfId: JSON.parse(options.body).shelfId });
+      return jsonResponse(structuredClone(state));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    await screen.findAllByText("Test Binder");
+    fireEvent.click(screen.getByRole("button", { name: "Azioni Test Binder" }));
+    expect(screen.queryByRole("menuitem", { name: 'Sposta in "Pokémon"' })).toBeNull();
+    fireEvent.click(screen.getByRole("menuitem", { name: 'Sposta in "Yu-Gi-Oh!"' }));
+    await vi.waitFor(() => {
+      const call = fetchMock.mock.calls.find(([url]) => url === "/api/binders/binder-1/shelf");
+      expect(call[1].method).toBe("PUT");
+      expect(JSON.parse(call[1].body)).toEqual({ shelfId: "shelf-2" });
+    });
   });
 });

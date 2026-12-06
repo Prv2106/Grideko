@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import EditCardModal from "./EditCardModal.jsx";
 
@@ -31,11 +31,10 @@ function setup(overrides = {}) {
     onDragLeave: vi.fn(),
     onDrop: vi.fn(),
     onDownloadImage: vi.fn(),
-    onLinkOnline: vi.fn(),
     ...overrides,
   };
-  render(<EditCardModal {...props} />);
-  return props;
+  const view = render(<EditCardModal {...props} />);
+  return { ...props, view };
 }
 
 describe("EditCardModal", () => {
@@ -51,27 +50,40 @@ describe("EditCardModal", () => {
   it("downloads the current image", async () => {
     const user = userEvent.setup();
     const props = setup();
-    await user.click(screen.getByRole("button", { name: /Scarica Immagine/ }));
+    await user.click(screen.getByRole("button", { name: /Scarica immagine/ }));
     expect(props.onDownloadImage).toHaveBeenCalledWith("/media/pikachu.png", "Pikachu");
   });
 
   it("updates form fields", async () => {
     const user = userEvent.setup();
     const props = setup();
-    await user.type(screen.getByLabelText("Nome Carta"), "!");
+    await user.type(screen.getByLabelText("Nome carta"), "!");
     expect(props.setForm).toHaveBeenCalled();
   });
 
-  it("offers linking an unlinked card and shows an existing link", async () => {
-    const props = setup();
-    expect(screen.getByText(/Non collegata/)).toBeTruthy();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Collega a carta online" }));
-    expect(props.onLinkOnline).toHaveBeenCalled();
+  it("hides link and price for local photos", () => {
+    setup();
+    expect(screen.queryByLabelText("Link carta")).toBeNull();
+    expect(screen.queryByLabelText("Prezzo (€)")).toBeNull();
+    expect(screen.queryByText(/Collega/)).toBeNull();
   });
 
-  it("shows the provider link of a linked card", () => {
+  it("shows link and price for cards added from online search", () => {
     setup({ editingCard: { ...editingCard, game: "pokemon", externalId: "sv1-1" } });
-    expect(screen.getByText("Collegata: pokemon sv1-1")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Cambia collegamento" })).toBeTruthy();
+    expect(screen.getByLabelText("Link carta")).toBeTruthy();
+    expect(screen.getByLabelText("Prezzo (€)").value).toBe("1.5");
+    expect(screen.getByText(/Trend Cardmarket del prodotto/)).toBeTruthy();
+  });
+
+  it("closes on backdrop click only when there are no unsaved edits", () => {
+    const saved = { ...editingCard, ...form, imagePath: editingCard.imagePath };
+    const clean = setup({ editingCard: saved });
+    fireEvent.click(clean.view.container.querySelector(".liquid-glass-backdrop"));
+    expect(clean.onClose).toHaveBeenCalledTimes(1);
+    clean.view.unmount();
+
+    const dirty = setup({ editingCard: saved, form: { ...form, name: "Raichu" } });
+    fireEvent.click(dirty.view.container.querySelector(".liquid-glass-backdrop"));
+    expect(dirty.onClose).not.toHaveBeenCalled();
   });
 });

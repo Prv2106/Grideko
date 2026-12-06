@@ -1,0 +1,81 @@
+import { useRef } from "react";
+import { IconDownload, IconRestore, IconTrash, IconUpload } from "./icons.jsx";
+import { LANGUAGES, getLanguage, locale, setLanguage, t } from "../i18n/index.js";
+
+function Toggle({ label, checked, onChange }) {
+  return (
+    <label className="settings-toggle">
+      <span>{label}</span>
+      <input type="checkbox" role="switch" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+    </label>
+  );
+}
+
+/** Settings dialog: appearance, backup and the recently deleted binders. */
+export default function SettingsModal({
+  onClose, theme, onThemeChange, shelfOnStart, onShelfOnStartChange, animations, onAnimationsChange,
+  onExport, onImport, recentlyDeleted, onRestore, onPermanentDelete,
+}) {
+  const fileRef = useRef(null);
+  return (
+    <div className="liquid-glass-backdrop" onClick={onClose}>
+      <div className="liquid-glass-modal compact settings-modal" role="dialog" aria-modal="true" aria-label={t("settings.title")} onClick={(event) => event.stopPropagation()}>
+        <div className="liquid-glass-header">
+          <h2>{t("settings.title")}</h2>
+          <button className="liquid-glass-close-btn" onClick={onClose} aria-label={t("common.close")}>&times;</button>
+        </div>
+
+        <section className="settings-section">
+          <h3>{t("settings.appearance")}</h3>
+          <label className="settings-toggle">
+            <span>{t("settings.language")}</span>
+            <select className="library-folder-select settings-select" value={getLanguage()} onChange={(event) => setLanguage(event.target.value)} aria-label={t("settings.language")}>
+              {Object.entries(LANGUAGES).map(([code, { label }]) => <option key={code} value={code}>{label}</option>)}
+            </select>
+          </label>
+          <Toggle label={t("settings.lightTheme")} checked={theme === "light"} onChange={(light) => onThemeChange(light ? "light" : "dark")} />
+          <Toggle label={t("settings.shelfOnStart")} checked={shelfOnStart} onChange={onShelfOnStartChange} />
+          <Toggle label={t("settings.animations")} checked={animations} onChange={onAnimationsChange} />
+        </section>
+
+        <section className="settings-section">
+          <h3>Backup</h3>
+          <p className="settings-hint">{t("settings.backupHint")}</p>
+          <div className="settings-buttons">
+            <button type="button" className="btn btn-sm" onClick={onExport}><IconDownload /> {t("settings.export")}</button>
+            <button type="button" className="btn btn-sm" onClick={() => fileRef.current.click()}><IconUpload /> {t("settings.import")}</button>
+          </div>
+          <input ref={fileRef} type="file" accept=".zip" hidden data-testid="backup-input" onChange={onImport} />
+        </section>
+
+        <section className="settings-section">
+          <h3>{t("settings.recentlyDeleted")}</h3>
+          {recentlyDeleted.length === 0 ? (
+            <p className="settings-hint">{t("settings.noneDeleted")}</p>
+          ) : (
+            <div className="deleted-list">
+              {recentlyDeleted.map((binder) => (
+                <div key={binder.id} className="deleted-item">
+                  <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1 }}>
+                    <div className="deleted-item-name" title={binder.name}>{binder.name}</div>
+                    <div className="deleted-item-meta">
+                      {binder.cols}x{binder.rows} - {new Date(binder.deletedAt).toLocaleDateString(locale(), { hour: "2-digit", minute: "2-digit" })}
+                    </div>
+                  </div>
+                  <div className="deleted-item-actions">
+                    <button className="btn-restore" onClick={() => onRestore(binder.id)} title={t("settings.restoreTitle")} aria-label={t("settings.restore", { name: binder.name })}>
+                      <IconRestore />
+                    </button>
+                    <button className="btn-perm-delete" onClick={() => onPermanentDelete(binder.id)} title={t("settings.deleteForeverTitle")} aria-label={t("settings.deleteForever", { name: binder.name })}>
+                      <IconTrash />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

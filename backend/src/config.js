@@ -37,6 +37,8 @@ export function createConfig(overrides = {}) {
     translationsFile: path.join(dataDir, "pokemon_translations.json"),
     frontendDir: path.join(backendRoot, "..", "frontend", "dist"),
     port,
+    // Injected by the desktop shell (Electron nativeImage); null in the headless dev server.
+    thumbnailer: overrides.thumbnailer ?? null,
     maxImageBytes: 10 * 1024 * 1024,
     maxJsonBytes: 25 * 1024 * 1024,
     maxBackupBytes: 300 * 1024 * 1024,

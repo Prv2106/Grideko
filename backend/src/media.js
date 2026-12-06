@@ -124,10 +124,13 @@ export function mediaFilePath(mediaDir, imagePath) {
 export function removeMediaFile(mediaDir, imagePath) {
   if (typeof imagePath !== "string" || !imagePath.startsWith("/media/")) return;
   const filePath = mediaFilePath(mediaDir, imagePath);
-  try {
-    fs.unlinkSync(filePath);
-  } catch (error) {
-    if (error.code !== "ENOENT") throw error;
+  // The cached thumbnail (see thumbs.js) goes with its original.
+  for (const target of [filePath, path.join(mediaDir, "thumbs", `${path.basename(filePath)}.jpg`)]) {
+    try {
+      fs.unlinkSync(target);
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
   }
 }
 

@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import SearchModal from "./SearchModal.jsx";
 
 const card = {
-  id: "card-1",
+  id: "tcgdex:base1-58:it",
+  game: "pokemon",
+  externalId: "base1-58",
   name: "Pikachu",
   set: "Base Set",
   number: "58",
@@ -25,7 +27,8 @@ function setup(overrides = {}) {
     onQueryChange: vi.fn(),
     onGameChange: vi.fn(),
     onLanguageChange: vi.fn(),
-    onSearch: vi.fn((event) => event.preventDefault()),
+    onSearch: vi.fn(),
+    loadSets: vi.fn(async () => ({ data: [{ id: "cel25cc", name: "Celebrations Classic Collection" }, { id: "base1", name: "Set Base" }] })),
     onClose: vi.fn(),
     onAdd: vi.fn(),
     ...overrides,
@@ -39,7 +42,7 @@ describe("SearchModal", () => {
     const user = userEvent.setup();
     const props = setup();
     await user.click(screen.getByTitle("Cerca"));
-    expect(props.onSearch).toHaveBeenCalled();
+    expect(props.onSearch).toHaveBeenCalledWith({ set: "", number: "" });
 
     await user.selectOptions(screen.getByTitle("Lingua di ricerca"), "ja");
     expect(props.onLanguageChange).toHaveBeenCalledWith("ja");
@@ -63,7 +66,8 @@ describe("SearchModal", () => {
 
   it("does not add cards already in the library", async () => {
     const user = userEvent.setup();
-    const props = setup({ addedCardIds: new Set([card.id]) });
+    // Regression: App keys library cards as game:externalId, not by the search result id.
+    const props = setup({ addedCardIds: new Set(["pokemon:base1-58:IT"]) });
     expect(screen.getByText("✓ Aggiunta")).toBeTruthy();
     await user.click(screen.getByAltText("Pikachu"));
     expect(props.onAdd).not.toHaveBeenCalled();
@@ -75,10 +79,31 @@ describe("SearchModal", () => {
     expect(screen.getByText(/Ricerca in corso/)).toBeTruthy();
   });
 
-  it("switches to link mode for an existing card", async () => {
-    const props = setup({ linkingName: "Carta Incollata" });
-    expect(screen.getByText('Collega "Carta Incollata" a una carta online')).toBeTruthy();
-    await userEvent.setup().click(screen.getByTitle("Collega a Pikachu"));
+  it("uses a custom title and action label when filling a pocket", async () => {
+    const props = setup({ title: "Cerca una carta per la tasca (pagina 2)", actionLabel: (item) => `Metti ${item.name} nella tasca` });
+    expect(screen.getByText("Cerca una carta per la tasca (pagina 2)")).toBeTruthy();
+    await userEvent.setup().click(screen.getByTitle("Metti Pikachu nella tasca"));
     expect(props.onAdd).toHaveBeenCalledWith(card);
+  });
+
+  it("searches by set name and number", async () => {
+    const user = userEvent.setup();
+    const props = setup({ query: "" });
+    await waitFor(() => expect(screen.getByPlaceholderText("Espansione (2 set)")).toBeTruthy());
+    expect(props.loadSets).toHaveBeenCalledWith("pokemon", "it");
+    await user.type(screen.getByLabelText("Espansione"), "celebrations classic collection");
+    await user.type(screen.getByLabelText("Numero nel set"), "4/102");
+    await user.click(screen.getByTitle("Cerca"));
+    expect(props.onSearch).toHaveBeenCalledWith({ set: "cel25cc", number: "4/102" });
+  });
+
+  it("rejects a set that is not in the list and reports set list failures", async () => {
+    const user = userEvent.setup();
+    const props = setup({ loadSets: vi.fn(async () => { throw new Error("offline"); }) });
+    await waitFor(() => expect(screen.getByText("Elenco set non disponibile: offline")).toBeTruthy());
+    await user.type(screen.getByLabelText("Espansione"), "inventato");
+    await user.click(screen.getByTitle("Cerca"));
+    expect(props.onSearch).not.toHaveBeenCalled();
+    expect(screen.getByText(/Set non trovato/)).toBeTruthy();
   });
 });

@@ -12,9 +12,9 @@ export function pngBlob() {
   return new Blob([Buffer.from(PNG_BASE64, "base64")], { type: "image/png" });
 }
 
-export async function createTestContext({ fetchImpl } = {}) {
+export async function createTestContext({ fetchImpl, thumbnailer } = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "tcg-binder-test-"));
-  const config = createConfig({ dataDir, port: 0 });
+  const config = createConfig({ dataDir, port: 0, thumbnailer });
   fs.mkdirSync(config.mediaDir, { recursive: true });
   const store = createStore(config.dbFile);
   const app = createApp({ store, config, fetchImpl });

@@ -20,3 +20,18 @@ export function sortCards(cards, mode = "recent") {
   }
   return sorted;
 }
+
+/** Folder ("all" | "none" | folder id), case-insensitive name query, then sort. */
+export function filterLibrary(cards, { folder = "all", query = "", sort = "recent" } = {}) {
+  const needle = query.trim().toLowerCase();
+  const filtered = cards.filter((card) => {
+    if (folder === "none" ? card.folderId : folder !== "all" && card.folderId !== folder) return false;
+    return !needle || card.name?.toLowerCase().includes(needle);
+  });
+  return sortCards(filtered, sort);
+}
+
+/** Folder id for new cards: the selected custom folder, else none. */
+export function uploadFolderId(folder) {
+  return folder !== "all" && folder !== "none" ? folder : null;
+}

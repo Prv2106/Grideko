@@ -64,9 +64,9 @@ input, select { font-family: inherit; }
 
 .sidebar {
   width: 260px;
-  background: rgba(15, 15, 17, 0.45);
-  backdrop-filter: blur(30px);
-  -webkit-backdrop-filter: blur(30px);
+  background: rgba(15, 15, 17, 0.55);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
@@ -79,34 +79,50 @@ input, select { font-family: inherit; }
 body.light .sidebar {
   background: rgba(255, 255, 255, 0.45);
 }
+/* Minimized: a 72px navigation rail (logo, then icon buttons). */
 .sidebar.collapsed {
-  width: 60px;
+  width: 72px;
 }
 .sidebar.collapsed .sidebar-header {
-  padding: 16px 0;
-  display: flex;
-  justify-content: center;
-}
-.sidebar.collapsed .sidebar-logo-container {
-  flex-direction: column;
-  gap: 16px;
-  align-items: center;
-}
-.sidebar.collapsed .sidebar-logo {
-  gap: 0;
-  justify-content: center;
   padding: 0;
+  justify-content: center;
 }
-.sidebar.collapsed .sidebar-logo span {
-  display: none;
-}
-.sidebar.collapsed .sidebar-body,
-.sidebar.collapsed .sidebar-footer {
+.sidebar.collapsed .sidebar-logo-container { justify-content: center; }
+.sidebar.collapsed .brand-mark { margin-right: 0; }
+.sidebar.collapsed .sidebar-logo span,
+.sidebar.collapsed .sidebar-body {
   display: none;
 }
 
+.sidebar-rail {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 0 16px;
+}
+.rail-btn {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition), border-color var(--transition);
+}
+.rail-btn:hover { background: var(--bg-hover); color: var(--text-1); border-color: var(--border-active); }
+.rail-btn-bottom { margin-top: auto; }
+
 .sidebar-header {
-  padding: 16px 20px;
+  height: 52px;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  padding: 0 16px 0 18px;
   border-bottom: 1px solid var(--border);
   transition: padding var(--transition);
   display: flex;
@@ -167,45 +183,100 @@ body.light .sidebar {
 }
 
 /* ===== Binder List ===== */
-.binder-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 24px; }
+.binder-list { list-style: none; margin: 0 0 24px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 
-.binder-item {
+.binder-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
+  padding-right: 4px;
   border-radius: var(--radius-s);
   transition: background var(--transition);
-  cursor: pointer;
 }
-.binder-item:hover { background: var(--bg-hover); }
-.binder-item.active { background: var(--bg-elevated); border: 1px solid var(--border-active); }
+.binder-row:hover { background: var(--bg-hover); }
+.binder-row.active { background: var(--bg-elevated); box-shadow: inset 0 0 0 1px var(--border-active); }
 
-.binder-item-name { font-size: 13px; font-weight: 500; }
-.binder-item-meta { font-size: 11px; color: var(--text-3); }
-
-.binder-item-del {
-  opacity: 0;
-  width: 24px; height: 24px;
-  border-radius: var(--radius-s);
-  display: flex; align-items: center; justify-content: center;
-  transition: opacity var(--transition), background var(--transition);
-  color: var(--text-3);
-  font-size: 14px;
-}
-.binder-item:hover .binder-item-del { opacity: 1; }
-.binder-item-del:hover { background: rgba(239,68,68,0.15); color: var(--danger); }
-
-.binder-item-actions {
+.binder-row-main {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
-  gap: 2px;
-  flex-shrink: 0;
+  gap: 10px;
+  padding: 8px 10px;
+  border: none;
+  background: none;
+  color: var(--text-1);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
-.binder-item-actions .binder-item-del { opacity: 0; }
-.binder-item:hover .binder-item-actions .binder-item-del { opacity: 1; }
-.binder-item-actions .binder-item-del:hover { background: var(--bg-hover); color: var(--text-1); }
-.binder-item-actions .binder-item-del:last-child:hover { background: rgba(239,68,68,0.15); color: var(--danger); }
+.binder-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2); }
+.binder-row-name { flex: 1; min-width: 0; font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.binder-row-meta { flex-shrink: 0; font-size: 11px; color: var(--text-3); }
+.binder-row .action-menu-btn { opacity: 0; }
+.binder-row:hover .action-menu-btn,
+.binder-row:focus-within .action-menu-btn { opacity: 1; }
+
+/* "⋯" menu shared by the binder list and the shelf plates. */
+.action-menu { position: relative; flex-shrink: 0; }
+.action-menu-btn {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-3);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.action-menu-btn:hover,
+.action-menu-btn[aria-expanded="true"] { background: var(--bg-hover); color: var(--text-1); opacity: 1; }
+.action-menu-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 50;
+  min-width: 170px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.action-menu-list button {
+  padding: 7px 10px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-1);
+  font-size: 12px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.action-menu-list button:hover { background: var(--bg-hover); }
+.action-menu-list button.danger { color: var(--danger); }
+
+.sidebar-settings-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.sidebar-settings-btn:hover { background: var(--bg-hover); color: var(--text-1); }
 
 /* ===== Buttons ===== */
 .btn {
@@ -230,9 +301,9 @@ body.light .sidebar {
 /* ===== Card Library Panel ===== */
 .library-panel {
   width: 240px;
-  background: rgba(15, 15, 17, 0.45);
-  backdrop-filter: blur(30px);
-  -webkit-backdrop-filter: blur(30px);
+  background: rgba(15, 15, 17, 0.55);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border-left: 1px solid var(--border);
   display: flex;
   flex-direction: column;
@@ -327,6 +398,49 @@ body.light .library-panel {
 .card-thumb:hover { transform: translateY(-3px); border-color: var(--border-active); }
 .card-thumb:active { cursor: grabbing; }
 .card-thumb img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.card-thumb { content-visibility: auto; contain-intrinsic-size: auto 150px; }
+.card-thumb.linked, .card-thumb.pickable { cursor: pointer; }
+.card-thumb.pickable:hover { border-color: var(--accent); }
+.card-thumb.selected { border: 2px solid var(--accent); }
+.card-thumb-check {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  border: 1.5px solid #fff;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 12px;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 15;
+}
+.card-thumb.selected .card-thumb-check { background: var(--accent); }
+.card-thumb:has(.card-thumb-check) .card-thumb-top-actions { top: 32px; }
+.card-thumb-folder {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  max-width: 70%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: rgba(0, 0, 0, 0.65);
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 8.5px;
+  font-weight: 600;
+  color: var(--accent);
+  z-index: 8;
+  transition: opacity var(--transition);
+}
+.card-thumb:hover .card-thumb-folder { opacity: 0; }
 
 .card-thumb-top-actions {
   position: absolute;
@@ -696,8 +810,8 @@ body.light .workspace-header {
 .workspace-body {
   flex: 1;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: safe center;
+  justify-content: safe center;
   overflow: auto;
   padding: 24px;
 
@@ -819,16 +933,14 @@ body.light .workspace-footer {
 }
 
 .page-placeholder.inside-cover {
-  background: #060608;
+  /* Plain inner lining, tinted by the cover color. */
+  background: color-mix(in srgb, var(--binder-color) 22%, #08080a);
   border: 1px solid rgba(0, 0, 0, 0.7);
   box-shadow: inset 0 0 32px rgba(0, 0, 0, 0.95);
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-m);
-  /* Neutral pocket-grid watermark. */
-  background-image: linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-  background-size: 30px 42px;
 }
 
 .page-top-bar {
@@ -860,7 +972,12 @@ body.light .workspace-footer {
 /* ===== Individual Pocket ===== */
 .pocket {
   position: relative;
-  background: radial-gradient(ellipse at center, #0d0d0f 0%, #030303 100%);
+  /* Sleeve: binder pocket color with a soft plastic sheen. Padding keeps the card
+     smaller than its pocket, like a real binder. */
+  background:
+    linear-gradient(155deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0) 40%),
+    radial-gradient(ellipse at center, var(--pocket-color) 0%, color-mix(in srgb, var(--pocket-color) 55%, #000) 100%);
+  padding: 5%;
   border-radius: var(--radius-s);
   border: 1.5px solid rgba(255,255,255,0.04);
   box-shadow: inset 0 2px 8px rgba(0,0,0,0.9);
@@ -899,6 +1016,7 @@ body.light .workspace-footer {
   height: 100%;
   object-fit: cover;
   border-radius: 4px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
   cursor: grab;
   user-select: none;
   pointer-events: auto;
@@ -1308,7 +1426,9 @@ body.light .antigravity-bg {
 /* Starry space dust particles */
 .space-dust {
   position: absolute;
-  top: 0; left: 0; right: 0; bottom: 0;
+  /* 1200px = lcm of the two tile sizes, so the loop is seamless. */
+  top: -1200px; left: -1200px; right: 0; bottom: 0;
+  will-change: transform;
   background-image: 
     radial-gradient(white 1.2px, transparent 0),
     radial-gradient(rgba(255,255,255,0.4) 1px, transparent 0);
@@ -1316,7 +1436,7 @@ body.light .antigravity-bg {
   background-position: 0 0, 40px 40px;
   opacity: 0.18;
   mix-blend-mode: screen;
-  animation: floatDust 90s linear infinite;
+  animation: floatDust 270s linear infinite;
 }
 
 body.light .space-dust {
@@ -1328,14 +1448,15 @@ body.light .space-dust {
 }
 
 @keyframes floatDust {
-  from { background-position: 0 0, 40px 40px; }
-  to { background-position: 400px 400px, -300px 500px; }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(1200px, 1200px, 0); }
 }
 
 /* Floating colorful nebula glowing blobs */
 .glow-blob {
   position: absolute;
   border-radius: 50%;
+  will-change: transform;
   filter: blur(140px);
   opacity: 0.45;
   mix-blend-mode: screen;
@@ -1424,6 +1545,7 @@ body.light .blob-4 {
   border-radius: 50%;
   background: radial-gradient(circle, rgba(139, 92, 246, 0.09) 0%, transparent 70%);
   transform: translate(calc(var(--mouse-x, 0px) - 250px), calc(var(--mouse-y, 0px) - 250px));
+  will-change: transform;
   pointer-events: none;
   z-index: 1;
   transition: opacity var(--transition);
@@ -1533,6 +1655,13 @@ body.light .header-popover {
   z-index: 15;
   transform-style: preserve-3d;
   pointer-events: none;
+  will-change: transform;
+}
+
+/* Mounted and painted before the turn starts (see flipPage in App.jsx). */
+.flipping-page-wrapper.paused,
+.flipping-page-wrapper.paused .flipping-page-side::after {
+  animation-play-state: paused;
 }
 
 .flipping-page-wrapper.flip-next {
@@ -1575,6 +1704,7 @@ body.light .header-popover {
   border-radius: var(--radius-m);
   overflow: hidden;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  contain: layout paint;
 }
 
 .flipping-page-front {
@@ -1603,6 +1733,7 @@ body.light .header-popover {
   );
   pointer-events: none;
   z-index: 10;
+  will-change: transform;
 }
 
 .flipping-page-wrapper.flip-next .flipping-page-side::after {
@@ -1896,9 +2027,9 @@ body.light .suggestion-item:hover {
   max-width: 960px;
   height: 80vh;
   max-height: 800px;
-  background: rgba(20, 20, 25, 0.65);
-  backdrop-filter: blur(30px);
-  -webkit-backdrop-filter: blur(30px);
+  background: rgba(20, 20, 25, 0.72);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: var(--radius-l);
   box-shadow: 
@@ -1913,6 +2044,14 @@ body.light .suggestion-item:hover {
   animation: scaleIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
   position: relative;
   overflow: hidden;
+}
+
+/* Small dialogs (confirm, prompt): size to content. */
+.liquid-glass-modal.compact {
+  height: auto;
+  max-width: 420px;
+  gap: 14px;
+  padding: 20px 22px;
 }
 
 /* Glass reflection shine */
@@ -2004,12 +2143,18 @@ body.light .liquid-glass-close-btn:hover {
 }
 
 /* Search Wrapper & Form */
-.liquid-glass-search-wrapper {
+.search-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   position: relative;
-  width: 100%;
-  max-width: 500px;
-  margin: 0 auto;
   z-index: 10;
+}
+
+.search-filters {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) 72px;
+  gap: 8px;
 }
 
 .liquid-glass-search-bar {
@@ -2478,16 +2623,6 @@ body.light .pocket-preview-container.placeholder {
 /* ===== Price Refresh Spinner ===== */
 
 /* ===== Library Modal & Folder Styles ===== */
-.modal-card-thumb-wrapper:hover .card-hover-actions {
-  opacity: 1 !important;
-  pointer-events: auto !important;
-}
-
-.card-hover-actions {
-  opacity: 0;
-  pointer-events: none;
-}
-
 .modal-card-grid-container.dragover {
   border-color: var(--accent) !important;
   background: rgba(59, 130, 246, 0.05) !important;
@@ -3067,3 +3202,535 @@ body.light .selection-row-count {
 .about-modal p { font-size: 13px; color: var(--text-2); margin: 10px 0; line-height: 1.5; }
 .about-modal .about-disclaimer { font-size: 11px; color: var(--text-3); }
 .about-logo { width: 72px; height: 72px; border-radius: 16px; margin: 0 auto 8px; display: block; }
+
+
+/* ===== Library dialog ===== */
+.library-modal { max-width: 1100px; width: 95vw; height: 85vh; max-height: 800px; display: flex; flex-direction: column; }
+.library-modal-body { display: flex; flex: 1; overflow: hidden; min-height: 0; }
+.library-modal-folders {
+  width: 220px;
+  min-width: 180px;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  padding-right: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+.library-modal-section { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-3); margin-bottom: 4px; }
+.library-modal-divider { border: none; border-top: 1px solid rgba(255, 255, 255, 0.08); margin: 4px 0; }
+.library-modal-folder-list { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.library-folder-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  text-align: left;
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.library-folder-btn:hover { background: rgba(255, 255, 255, 0.04); color: var(--text-1); }
+.library-folder-btn.active, .folder-item-row.active .library-folder-btn { background: rgba(255, 255, 255, 0.08); color: var(--text-1); font-weight: 600; }
+.folder-item-row { display: flex; align-items: center; border-radius: 8px; }
+.folder-item-row .library-folder-btn { flex: 1; min-width: 0; }
+.folder-item-row .folder-actions { display: flex; gap: 2px; padding-right: 6px; }
+.folder-item-row .folder-actions button { background: transparent; border: none; cursor: pointer; padding: 4px; font-size: 11px; }
+.library-modal-hint { font-size: 11px; color: var(--text-3); text-align: center; padding: 6px 0; font-style: italic; }
+.library-modal-value {
+  margin-top: auto;
+  padding: 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-2);
+}
+.library-modal-value-head { display: flex; align-items: center; gap: 8px; padding-bottom: 6px; border-bottom: 1px dashed rgba(255, 255, 255, 0.06); }
+.library-modal-value-head span { flex: 1; font-size: 10px; font-weight: 600; text-transform: uppercase; color: var(--text-3); letter-spacing: 0.5px; }
+.library-modal-value-head label { display: flex; align-items: center; gap: 3px; cursor: pointer; color: var(--text-1); }
+.library-modal-value-head input { accent-color: var(--accent); margin: 0; }
+.library-modal-value-row { display: flex; justify-content: space-between; }
+.library-modal-value-row strong { color: var(--text-1); }
+.library-modal-value-row strong.accent { color: var(--accent); }
+.library-modal-new-folder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(59, 130, 246, 0.1);
+  border: 1px solid rgba(59, 130, 246, 0.2);
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+.library-modal-main { flex: 1; padding-left: 20px; display: flex; flex-direction: column; gap: 16px; overflow: hidden; }
+.library-modal-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.library-modal-search, .library-modal-select {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-1);
+  font-size: 12px;
+}
+.library-modal-search { flex: 1; max-width: 320px; }
+.library-modal-select option { background: #18181b; }
+.library-modal-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.library-modal-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--text-2);
+  cursor: pointer;
+  font-size: 12px;
+}
+.library-modal-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.library-modal-btn.danger { background: rgba(239, 68, 68, 0.1); border-color: rgba(239, 68, 68, 0.2); color: #ef4444; font-weight: 600; }
+.modal-card-grid-container {
+  flex: 1;
+  overflow-y: auto;
+  border: 2px dashed rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  padding: 16px;
+  background: rgba(255, 255, 255, 0.01);
+  display: flex;
+  flex-direction: column;
+}
+.library-modal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 16px; }
+.library-modal-empty { margin: auto; color: var(--text-3); text-align: center; padding: 40px; }
+
+/* Toast action (e.g. "Annulla" after removing a card) */
+.toast-action {
+  background: transparent;
+  border: 1px solid currentColor;
+  color: inherit;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Respect the system "reduce motion" setting: no background animation or flips. */
+/* ===== Shelf landing screen ===== */
+/* Full-window bookcase standing in a room rendered in Blender (build/shelf.blend, scene "GridekoRoom"). */
+.shelf {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: #120c08 url("/shelf/room.webp") center bottom / cover no-repeat;
+  color: #f3e9dc;
+  animation: fadeIn 0.3s ease-out;
+}
+
+.shelf-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 24px;
+  background: linear-gradient(rgba(0, 0, 0, 0.55), transparent);
+}
+
+.shelf-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  background: none;
+  color: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.shelf-topbar-actions { display: flex; gap: 8px; }
+.shelf-topbar .btn {
+  background: rgba(20, 12, 6, 0.55);
+  border-color: rgba(255, 230, 200, 0.18);
+  color: #f3e9dc;
+  backdrop-filter: blur(6px);
+}
+.shelf-topbar .btn:hover { background: rgba(60, 38, 18, 0.7); }
+
+.shelf-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  justify-content: center;
+  padding: 16px 32px 72px;
+}
+
+/* One titled shelf; highlighted while a spine is dragged over it. */
+.shelf-section { padding-top: 14px; border-radius: 6px; }
+.shelf-section.drop-target { outline: 2px dashed rgba(250, 204, 21, 0.75); outline-offset: -4px; }
+
+/* Brass name plate. */
+.shelf-plate {
+  width: fit-content;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 auto 10px;
+  padding: 3px 4px 3px 14px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #e2c27a, #a8813a 55%, #8a6a2c);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -1px 0 rgba(0, 0, 0, 0.3), 0 2px 5px rgba(0, 0, 0, 0.6);
+  color: #2b1a08;
+}
+.shelf-plate-name {
+  margin: 0;
+  font: 700 12px/1.3 Georgia, "Times New Roman", serif;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+  user-select: none;
+  cursor: default;
+}
+.shelf-plate .action-menu-btn { color: #3b2608; }
+.shelf-plate .action-menu-btn:hover,
+.shelf-plate .action-menu-btn[aria-expanded="true"] { background: rgba(0, 0, 0, 0.12); color: #2b1a08; }
+
+/* The bookcase: dark walnut back panel inside a lighter frame. */
+.shelf-case {
+  width: min(100%, 980px);
+  height: fit-content;
+  margin: auto 0;
+  padding: 0 30px;
+  border-radius: 10px;
+  background: #1c110a;
+  box-shadow:
+    0 0 0 14px #5a3a20,
+    0 0 0 16px #2a190b,
+    0 30px 60px rgba(0, 0, 0, 0.6),
+    inset 0 0 60px rgba(0, 0, 0, 0.7);
+}
+
+/* One rendered row (walnut back panel + oak plank), made in Blender: build/shelf.blend. */
+.shelf-row {
+  position: relative;
+  padding-top: 16px;
+  margin: 0 -30px 18px;
+  padding-left: 30px;
+  padding-right: 30px;
+  background: url("/shelf/shelf-row.webp") center bottom / 100% 100% no-repeat;
+  box-shadow: inset 0 18px 24px -12px rgba(0, 0, 0, 0.7);
+}
+
+.shelf-books {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  min-height: 270px;
+  padding: 0 12px;
+  /* Contact shadow of the books on the plank. */
+  filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.45));
+}
+
+/* Reserves the plank drawn at the bottom of the row image. */
+.shelf-plank {
+  height: 23px;
+}
+
+.shelf-spine {
+  position: relative;
+  height: 250px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 5px 5px 3px 3px;
+  padding: 18px 0 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  color: rgba(255, 255, 255, 0.92);
+  /* Rounded spine: dark edges, lit centre, cover color in between. */
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.55) 0%, rgba(255, 255, 255, 0.0) 18%, rgba(255, 255, 255, 0.16) 46%, rgba(255, 255, 255, 0.0) 70%, rgba(0, 0, 0, 0.6) 100%),
+    radial-gradient(rgba(0, 0, 0, 0.12) 1px, transparent 0) 0 0 / 3px 3px,
+    var(--binder-color);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Zipper running down the spine edge. */
+.shelf-spine::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  right: 5px;
+  width: 3px;
+  background: repeating-linear-gradient(180deg, #6b7280 0 2px, transparent 2px 4px);
+  opacity: 0.7;
+}
+
+.shelf-spine:hover,
+.shelf-spine:focus-visible {
+  transform: translateY(-10px);
+}
+
+.shelf-spine:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.shelf-spine.pulled {
+  visibility: hidden;
+}
+
+.shelf-spine-label {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  max-height: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+.shelf-spine-meta {
+  font-size: 9px;
+  font-weight: 600;
+  padding: 2px 4px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.shelf-spine-new {
+  width: 56px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1.5px dashed rgba(255, 255, 255, 0.25);
+  justify-content: center;
+  gap: 12px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.shelf-spine-new::before {
+  display: none;
+}
+
+/* Binder being pulled out and opened (animated from Shelf.jsx). */
+.shelf-opening-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.shelf-opening-dim {
+  position: absolute;
+  inset: 0;
+  background: var(--bg-base);
+  opacity: 0;
+  will-change: opacity;
+}
+
+/* The binder view fades in after the shelf, continuing the opening. */
+.app:not(.shelf-mode) > .antigravity-bg,
+.app:not(.shelf-mode) > .sidebar,
+.app:not(.shelf-mode) > .workspace,
+.app:not(.shelf-mode) > .library-panel {
+  animation: fadeIn 0.45s ease-out;
+}
+
+.shelf-opening {
+  position: relative;
+  height: min(70vh, 540px);
+  aspect-ratio: 3 / 4;
+  transform-origin: center;
+  perspective: 1400px;
+  will-change: transform;
+}
+
+.shelf-opening-lining,
+.shelf-opening-cover,
+.shelf-spine-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+}
+
+.shelf-opening-lining {
+  background: color-mix(in srgb, var(--binder-color) 22%, #08080a);
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.6);
+}
+
+.shelf-opening-cover {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.3)),
+    var(--binder-color);
+  transform-origin: left center;
+  backface-visibility: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform, opacity;
+  box-shadow: inset 0 0 0 6px color-mix(in srgb, var(--binder-color) 70%, #000), inset 0 0 0 7px rgba(255, 255, 255, 0.15);
+}
+
+.shelf-spine-face {
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.55), rgba(255, 255, 255, 0.16) 46%, rgba(0, 0, 0, 0.6)),
+    var(--binder-color);
+  will-change: opacity;
+}
+
+.shelf-opening-puller {
+  position: absolute;
+  top: 14px;
+  right: -7px;
+  width: 14px;
+  height: 22px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, #9ca3af, #374151);
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.5);
+  z-index: 3;
+  will-change: transform;
+}
+
+.shelf-back-btn {
+  width: 28px;
+  height: 28px;
+  margin-right: 10px;
+}
+
+/* Settings dialog. */
+.liquid-glass-modal.compact.settings-modal { max-width: 460px; }
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-2);
+}
+.settings-section h3 {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.settings-hint { margin: 0; font-size: 12px; color: var(--text-3); }
+.settings-buttons { display: flex; gap: 8px; }
+.settings-buttons .btn { flex: 1; }
+.settings-modal .deleted-list { max-height: 200px; overflow-y: auto; }
+
+.settings-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.settings-toggle input {
+  accent-color: var(--accent);
+}
+
+.settings-select {
+  flex: 0 0 auto;
+  font-size: 12px;
+}
+
+/* Logo mark (transparent, no badge) in the sidebar and on the shelf top bar. */
+.brand-mark {
+  height: 40px;
+  width: auto;
+  /* Never squeezed by the flex row: keeps the mark's own proportions. */
+  flex-shrink: 0;
+  margin-right: 10px;
+  /* Thin strokes: brighten them so the mark reads at small sizes. */
+  filter: brightness(1.5) contrast(1.15) drop-shadow(0 0 6px rgba(200, 90, 70, 0.45));
+}
+
+/* ===== Launch splash: pulse, then the logo dissolves like smoke ===== */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: grid;
+  place-items: center;
+  background: var(--bg-base);
+  pointer-events: none;
+  animation: splashOut 1s ease-in-out 1.9s forwards;
+}
+
+.splash > * { grid-area: 1 / 1; }
+
+.splash-logo {
+  width: min(44vmin, 380px);
+  height: auto;
+  filter: url(#splash-smoke) drop-shadow(0 0 30px rgba(160, 60, 50, 0.35));
+  animation:
+    splashPulse 1.4s ease-in-out,
+    splashSmoke 1.3s cubic-bezier(0.4, 0, 0.2, 1) 1.2s forwards;
+}
+
+/* Soft smoke clouds rising as the logo frays. */
+.splash-puff {
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(200, 198, 205, 0.22), rgba(200, 198, 205, 0.07) 45%, transparent 70%);
+  opacity: 0;
+  filter: blur(18px);
+  animation: splashPuff 1.6s ease-out forwards;
+}
+
+@keyframes splashPulse {
+  0% { transform: scale(0.9); opacity: 0; }
+  25% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.08); }
+  75% { transform: scale(0.98); }
+  100% { transform: scale(1); }
+}
+
+@keyframes splashSmoke {
+  to { transform: scale(1.25) translateY(-60px); opacity: 0; }
+}
+
+@keyframes splashPuff {
+  0% { transform: translate(0, 0) scale(0.4); opacity: 0; }
+  40% { opacity: 0.8; }
+  100% { transform: translate(var(--puff-x), var(--puff-y)) scale(2.4); opacity: 0; }
+}
+
+@keyframes splashOut {
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .space-dust, .glow-blob { animation: none; }
+  .interactive-glow { display: none; }
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}

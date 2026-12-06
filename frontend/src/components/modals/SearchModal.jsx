@@ -1,8 +1,7 @@
+import { useEffect, useState } from "react";
 import { IconPlus, IconSearch } from "../icons.jsx";
-
-const LANGUAGE_LABELS = {
-  it: "Italiano", en: "Inglese", ja: "Giapponese", "zh-cn": "Cinese", fr: "Francese", de: "Tedesco",
-};
+import { onlineKey } from "../../utils/cards.js";
+import { t } from "../../i18n/index.js";
 
 // Mirrors backend/src/providers.js: game id, display name, data source and languages.
 export const GAMES = [
@@ -25,87 +24,143 @@ export default function SearchModal({
   onGameChange,
   onLanguageChange,
   onSearch,
+  loadSets,
   onClose,
   onAdd,
-  linkingName = null,
+  // Special modes (link an existing card, fill a pocket): own title and action, above other dialogs.
+  title = null,
+  actionLabel = (card) => t("search.addToLibrary", { name: card.name }),
 }) {
   const current = GAMES.find((item) => item.value === game);
+  const [sets, setSets] = useState([]);
+  const [setsError, setSetsError] = useState("");
+  const [setText, setSetText] = useState("");
+  const [number, setNumber] = useState("");
+  const [formError, setFormError] = useState("");
+
+  // Set ids and names depend on game and language: reload and clear the choice.
+  useEffect(() => {
+    let active = true;
+    setSets([]);
+    setSetText("");
+    setSetsError("");
+    loadSets(game, language).then(
+      (payload) => { if (active) setSets(payload.data); },
+      (failure) => { if (active) setSetsError(t("search.setsUnavailable", { message: failure.message })); }
+    );
+    return () => { active = false; };
+  }, [game, language, loadSets]);
+
+  function submit(event) {
+    event.preventDefault();
+    const wanted = setText.trim().toLowerCase();
+    const set = wanted ? sets.find((item) => item.name.toLowerCase() === wanted || item.id.toLowerCase() === wanted) : null;
+    if (wanted && !set) {
+      setFormError(t("search.setNotFound"));
+      return;
+    }
+    setFormError("");
+    onSearch({ set: set?.id ?? "", number: number.trim() });
+  }
+
+  const canSearch = !loading && (query.trim() || setText.trim());
   return (
-    <div className="liquid-glass-backdrop" style={linkingName ? { zIndex: 1200 } : undefined} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <div className="liquid-glass-modal">
+    <div className="liquid-glass-backdrop" style={title ? { zIndex: 1200 } : undefined} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <div className="liquid-glass-modal" role="dialog" aria-modal="true" aria-label={title ?? t("search.title")}>
         <div className="liquid-glass-header">
-          <h2>{linkingName ? `Collega "${linkingName}" a una carta online` : "Cerca Carte Online"}</h2>
-          <button className="liquid-glass-close-btn" onClick={onClose} title="Chiudi">&times;</button>
+          <h2>{title ?? t("search.title")}</h2>
+          <button className="liquid-glass-close-btn" onClick={onClose} title={t("common.close")}>&times;</button>
         </div>
 
-        <div className="liquid-glass-search-wrapper" style={{ display: "flex", gap: "8px" }}>
-          <form className="liquid-glass-search-bar" onSubmit={onSearch} style={{ flex: 1 }}>
+        <form className="search-form" onSubmit={submit}>
+          <div className="liquid-glass-search-bar">
             <input
               type="text"
               className="liquid-glass-search-input"
-              placeholder="Nome della carta..."
+              placeholder={t("search.placeholder")}
+              aria-label={t("search.cardName")}
               value={query}
               onChange={(event) => onQueryChange(event.target.value)}
               disabled={loading}
               autoFocus
             />
-            <button
-              type="submit"
-              className="liquid-glass-search-btn"
-              disabled={loading || !query.trim()}
-              title="Cerca"
-            >
+            <button type="submit" className="liquid-glass-search-btn" disabled={!canSearch} title={t("search.submit")}>
               {loading ? <div className="online-card-spinner" style={{ width: 14, height: 14 }} /> : <IconSearch />}
             </button>
-          </form>
-          <select
-            className="library-folder-select"
-            value={game}
-            onChange={(event) => {
-              const next = GAMES.find((item) => item.value === event.target.value);
-              onGameChange(next.value, next.languages.includes(language) ? language : next.languages[0]);
-            }}
-            disabled={loading}
-            title="Gioco"
-          >
-            {GAMES.map((item) => (
-              <option key={item.value} value={item.value}>{item.label}</option>
-            ))}
-          </select>
-          <select
-            className="library-folder-select"
-            value={language}
-            onChange={(event) => onLanguageChange(event.target.value)}
-            disabled={loading}
-            title="Lingua di ricerca"
-          >
-            {current.languages.map((code) => (
-              <option key={code} value={code}>{LANGUAGE_LABELS[code]}</option>
-            ))}
-          </select>
-        </div>
+          </div>
+          <div className="search-filters">
+            <select
+              className="library-folder-select"
+              value={game}
+              onChange={(event) => {
+                const next = GAMES.find((item) => item.value === event.target.value);
+                onGameChange(next.value, next.languages.includes(language) ? language : next.languages[0]);
+              }}
+              disabled={loading}
+              title={t("search.game")}
+            >
+              {GAMES.map((item) => (
+                <option key={item.value} value={item.value}>{item.label}</option>
+              ))}
+            </select>
+            <select
+              className="library-folder-select"
+              value={language}
+              onChange={(event) => onLanguageChange(event.target.value)}
+              disabled={loading}
+              title={t("search.language")}
+            >
+              {current.languages.map((code) => (
+                <option key={code} value={code}>{t(`lang.${code.toUpperCase()}`)}</option>
+              ))}
+            </select>
+            <input
+              type="text"
+              className="library-folder-select search-set-input"
+              list="search-set-options"
+              placeholder={sets.length ? t("search.setCount", { count: sets.length }) : t("search.set")}
+              aria-label={t("search.set")}
+              value={setText}
+              onChange={(event) => setSetText(event.target.value)}
+              disabled={loading}
+            />
+            <datalist id="search-set-options">
+              {sets.map((item) => <option key={item.id} value={item.name}>{item.id}</option>)}
+            </datalist>
+            <input
+              type="text"
+              className="library-folder-select search-number-input"
+              placeholder={t("search.numberShort")}
+              aria-label={t("search.number")}
+              value={number}
+              onChange={(event) => setNumber(event.target.value)}
+              disabled={loading}
+            />
+          </div>
+        </form>
 
+        {(formError || setsError) && <div className="liquid-glass-error">{formError || setsError}</div>}
         {error && <div className="liquid-glass-error">{error}</div>}
-        <div className="search-attribution">Dati e immagini: {current.source}. Grideko non è affiliato ai titolari dei marchi.</div>
+        <div className="search-attribution">{t("search.attribution", { source: current.source })}</div>
 
         <div className="liquid-results-container">
           {loading && results.length === 0 ? (
             <div className="liquid-glass-loading">
               <div className="liquid-glass-spinner-large" />
-              <div style={{ marginTop: "12px", fontSize: "14px" }}>Ricerca in corso su {current.source}...</div>
+              <div style={{ marginTop: "12px", fontSize: "14px" }}>{t("search.loading", { source: current.source })}</div>
             </div>
           ) : results.length > 0 ? (
             <div className="liquid-results-grid">
               {results.map((card) => {
                 const isDownloading = downloadingIds.has(card.id);
-                const isAdded = addedCardIds.has(card.id);
+                const isAdded = addedCardIds.has(onlineKey(card));
                 return (
                   <div
                     key={card.id}
                     className="liquid-card-thumb"
                     onClick={() => { if (!isDownloading && !isAdded) onAdd(card); }}
                     style={{ cursor: isAdded ? "default" : isDownloading ? "wait" : "pointer" }}
-                    title={isAdded ? "Già aggiunta alla libreria" : isDownloading ? "Download in corso..." : linkingName ? `Collega a ${card.name}` : `Aggiungi ${card.name} alla libreria`}
+                    title={isAdded ? t("search.alreadyAdded") : isDownloading ? t("search.downloading") : actionLabel(card)}
                   >
                     <div className="liquid-card-image-wrapper">
                       <img src={card.imageUrl} alt={card.name} loading="lazy" />
@@ -119,7 +174,7 @@ export default function SearchModal({
                           <IconPlus />
                         </div>
                       )}
-                      {isAdded && <div className="liquid-card-added-badge">✓ Aggiunta</div>}
+                      {isAdded && <div className="liquid-card-added-badge">✓ {t("search.added")}</div>}
                     </div>
                     <div className="liquid-card-info">
                       <div className="liquid-card-name">{card.name}</div>
@@ -151,7 +206,7 @@ export default function SearchModal({
             !loading && (
               <div className="liquid-empty-state">
                 <IconSearch style={{ width: 48, height: 48, marginBottom: "12px", color: "var(--text-3)" }} />
-                <p>Scrivi il nome di una carta per cercarla. Le immagini vengono salvate solo sul tuo computer, per uso personale.</p>
+                <p>{t("search.empty")}</p>
               </div>
             )
           )}
