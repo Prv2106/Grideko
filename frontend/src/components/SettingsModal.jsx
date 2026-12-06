@@ -33,7 +33,12 @@ export default function SettingsModal({
               {Object.entries(LANGUAGES).map(([code, { label }]) => <option key={code} value={code}>{label}</option>)}
             </select>
           </label>
-          <Toggle label={t("settings.lightTheme")} checked={theme === "light"} onChange={(light) => onThemeChange(light ? "light" : "dark")} />
+          <label className="settings-toggle">
+            <span>{t("settings.theme")}</span>
+            <select className="library-folder-select settings-select" value={theme} onChange={(event) => onThemeChange(event.target.value)} aria-label={t("settings.theme")}>
+              {["system", "light", "dark"].map((value) => <option key={value} value={value}>{t(`settings.theme.${value}`)}</option>)}
+            </select>
+          </label>
           <Toggle label={t("settings.shelfOnStart")} checked={shelfOnStart} onChange={onShelfOnStartChange} />
           <Toggle label={t("settings.animations")} checked={animations} onChange={onAnimationsChange} />
         </section>

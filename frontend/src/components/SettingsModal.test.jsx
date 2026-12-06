@@ -24,7 +24,7 @@ describe("SettingsModal", () => {
 
   it("toggles appearance settings", () => {
     const handlers = setup();
-    fireEvent.click(screen.getByRole("switch", { name: "Tema chiaro" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Tema" }), { target: { value: "light" } });
     expect(handlers.onThemeChange).toHaveBeenCalledWith("light");
     fireEvent.click(screen.getByRole("switch", { name: "Animazioni" }));
     expect(handlers.onAnimationsChange).toHaveBeenCalledWith(false);

@@ -297,7 +297,7 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
                       {t("libraryModal.uploadImage")}
                     </button>
                     {currentCard && (
-                      <button className="btn btn-sm btn-danger" style={{ width: "100%", justifyContent: "center", fontSize: "11px", padding: "5px 12px", background: "rgba(239,68,68,0.15)", borderColor: "var(--danger)", color: "var(--danger)" }} onClick={handleRemove}>
+                      <button className="btn btn-sm btn-danger" style={{ width: "100%", justifyContent: "center", fontSize: "11px", padding: "5px 12px", background: "color-mix(in srgb, var(--danger) 15%, transparent)", borderColor: "var(--danger)", color: "var(--danger)" }} onClick={handleRemove}>
                         {t("pocket.removeCard")}
                       </button>
                     )}
@@ -454,8 +454,8 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
                               width: "100%",
                               padding: "6px 10px",
                               borderRadius: "6px",
-                              border: "1px solid var(--border)",
-                              background: "var(--bg-base)",
+                              border: "1px solid var(--line)",
+                              background: "var(--bg-app)",
                               color: "var(--text-1)",
                               fontSize: "12px",
                               boxSizing: "border-box"
@@ -478,8 +478,8 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
                                 flex: 1,
                                 padding: "6px 10px",
                                 borderRadius: "6px",
-                                border: "1px solid var(--border)",
-                                background: "var(--bg-base)",
+                                border: "1px solid var(--line)",
+                                background: "var(--bg-app)",
                                 color: "var(--text-1)",
                                 fontSize: "12px"
                               }}

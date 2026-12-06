@@ -272,7 +272,7 @@ export default function VisualCropper({ imagePath, onClose, onSave }) {
                     width: `${crop.w}%`,
                     height: `${crop.h}%`,
                     border: "2px solid var(--accent)",
-                    boxShadow: "0 0 16px rgba(239, 68, 68, 0.4)",
+                    boxShadow: "0 0 16px color-mix(in srgb, var(--danger) 40%, transparent)",
                     cursor: "move",
                     pointerEvents: "auto",
                   }}

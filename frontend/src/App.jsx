@@ -78,7 +78,9 @@ export default function App() {
   const [showRightSidebar, setShowRightSidebar] = useState(false);
   const [recentlyDeleted, setRecentlyDeleted] = useState([]);
   const [deletedPagesStack, setDeletedPagesStack] = useState([]);
-  const [theme, setTheme] = useState(() => localStorage.getItem("theme") || "dark");
+  const [theme, setTheme] = useState(() => localStorage.getItem("theme") || "system");
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches);
+  const resolvedTheme = theme === "system" ? (systemDark ? "dark" : "light") : theme;
   const [pricingActive, setPricingActive] = useState(false);
   const [toasts, setToasts] = useState([]);
   const [librarySort, setLibrarySort] = useState("recent");
@@ -297,14 +299,16 @@ export default function App() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [activePopover]);
 
-  // Theme synchronization
   useEffect(() => {
-    if (theme === "light") {
-      document.body.classList.add("light");
-    } else {
-      document.body.classList.remove("light");
-    }
-  }, [theme]);
+    const query = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = (event) => setSystemDark(event.matches);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+
+  useEffect(() => {
+    document.body.classList.toggle("light", resolvedTheme === "light");
+  }, [resolvedTheme]);
 
   // Mouse movement is throttled to one animation frame to avoid style thrashing.
   useEffect(() => {
@@ -579,7 +583,7 @@ export default function App() {
 
     try {
       const doc = await buildBinderPdf({
-        binder, pages, libraryById, theme, pricingActive,
+        binder, pages, libraryById, theme: resolvedTheme, pricingActive,
         onProgress: (progress) => setPdfState((prev) => ({ ...prev, progress })),
       });
       const safeName = (binder.name || "album").replace(/[^a-z0-9_-]+/gi, "_");
@@ -1366,8 +1370,8 @@ export default function App() {
                 <div className="value-counter" style={{ 
                   fontSize: "11px", 
                   fontWeight: "700", 
-                  background: pricingActive ? "rgba(59, 130, 246, 0.12)" : "rgba(255, 255, 255, 0.05)", 
-                  border: pricingActive ? "1px solid rgba(59, 130, 246, 0.25)" : "1px solid rgba(255, 255, 255, 0.1)", 
+                  background: pricingActive ? "color-mix(in srgb, var(--accent) 12%, transparent)" : "rgba(255, 255, 255, 0.05)", 
+                  border: pricingActive ? "1px solid color-mix(in srgb, var(--accent) 25%, transparent)" : "1px solid rgba(255, 255, 255, 0.1)", 
                   color: pricingActive ? "var(--accent)" : "var(--text-3)", 
                   padding: "0 12px", 
                   borderRadius: "99px",
@@ -1706,7 +1710,7 @@ export default function App() {
                     <div style={{ display: "flex", gap: "8px" }}>
                       <button 
                         className="btn-text" 
-                        style={{ fontSize: "11px", background: "none", border: "none", color: "var(--accent-text || #6366f1)", cursor: "pointer" }}
+                        style={{ fontSize: "11px", background: "none", border: "none", color: "var(--accent-text || var(--accent))", cursor: "pointer" }}
                         onClick={() => setSelectedExportBinders(new Set(binders.map(b => b.id)))}
                       >
                         {t("common.selectAll")}
@@ -1826,7 +1830,7 @@ export default function App() {
                     <div style={{ display: "flex", gap: "8px" }}>
                       <button 
                         className="btn-text" 
-                        style={{ fontSize: "11px", background: "none", border: "none", color: "var(--accent-text || #6366f1)", cursor: "pointer" }}
+                        style={{ fontSize: "11px", background: "none", border: "none", color: "var(--accent-text || var(--accent))", cursor: "pointer" }}
                         onClick={() => setSelectedImportBinders(new Set(importPreviewData.binders.map(b => b.id)))}
                       >
                         {t("common.selectAll")}
@@ -1936,11 +1940,11 @@ export default function App() {
       {pdfState.isGenerating && (
         <div className="modal-backdrop" style={{ zIndex: 999 }}>
           <div className="modal" style={{ maxWidth: "340px", width: "100%", padding: "28px", display: "flex", flexDirection: "column", gap: "16px" }}>
-            <h3 style={{ margin: 0, fontSize: "16px", fontWeight: "600", color: "var(--text)" }}>{t("pdf.title")}</h3>
+            <h3 style={{ margin: 0, fontSize: "16px", fontWeight: "600", color: "var(--text-1)" }}>{t("pdf.title")}</h3>
             <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
               <div className="pdf-spinner" />
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: "13px", fontWeight: "500", color: "var(--text)" }}>
+                <div style={{ fontSize: "13px", fontWeight: "500", color: "var(--text-1)" }}>
                   {t("pdf.generating")}
                 </div>
                 <div style={{ fontSize: "11px", color: "var(--text-3)", marginTop: "2px" }}>
@@ -1948,7 +1952,7 @@ export default function App() {
                 </div>
               </div>
             </div>
-            <div style={{ background: "var(--border)", borderRadius: "4px", height: "8px", overflow: "hidden" }}>
+            <div style={{ background: "var(--line)", borderRadius: "4px", height: "8px", overflow: "hidden" }}>
               <div 
                 style={{ 
                   background: "var(--accent)", 

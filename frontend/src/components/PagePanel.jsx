@@ -94,9 +94,9 @@ function PagePanel({
           {pricingActive && (
             <span
               style={{
-                background: "rgba(59, 130, 246, 0.15)",
-                border: "1px solid rgba(59, 130, 246, 0.3)",
-                color: "var(--accent-light, #60a5fa)",
+                background: "color-mix(in srgb, var(--accent) 15%, transparent)",
+                border: "1px solid color-mix(in srgb, var(--accent) 30%, transparent)",
+                color: "var(--accent)",
                 fontSize: "9px",
                 fontWeight: "600",
                 padding: "2px 6px",
