@@ -248,7 +248,7 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
       <div className="liquid-glass-modal" role="dialog" aria-modal="true" aria-label={t("pocket.manage")} style={{ maxWidth: "640px", height: "auto", maxHeight: "90vh" }} onClick={(e) => e.stopPropagation()}>
         <div className="liquid-glass-header">
           <h2>{t("pocket.title", { page: pocket.pageNum, row: row + 1, col: col + 1 })}</h2>
-          <button className="liquid-glass-close-btn" onClick={onClose} title={t("common.close")}>&times;</button>
+          <button className="liquid-glass-close-btn" onClick={onClose} title={t("common.close")} aria-label={t("common.close")}>&times;</button>
         </div>
         
         <div className="liquid-pocket-body" style={{ display: "block", overflow: "hidden" }}>
@@ -355,7 +355,7 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
                     </div>
 
                     {/* Sliders */}
-                    <div style={{ background: "rgba(255,255,255,0.02)", padding: "12px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.04)" }}>
+                    <div style={{ background: "var(--bg-raised)", padding: "var(--space-3)", borderRadius: "var(--radius-m)", border: "1px solid var(--line)" }}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px", gap: "8px" }}>
                         <button 
                           type="button" 
@@ -439,7 +439,7 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
                     </div>
 
                     {/* Link and price: online cards only, local photos are plain cardboard */}
-                    {isOnlineCard(currentCard) && <div style={{ background: "rgba(255,255,255,0.02)", padding: "12px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.04)" }}>
+                    {isOnlineCard(currentCard) && <div style={{ background: "var(--bg-raised)", padding: "var(--space-3)", borderRadius: "var(--radius-m)", border: "1px solid var(--line)" }}>
                       <form onSubmit={handleSaveCardUrl} style={{ display: "flex", gap: "12px", flexDirection: "column" }}>
                         <div>
                           <label style={{ fontSize: "12px", fontWeight: "600", color: "var(--text-1)", display: "block", marginBottom: "6px" }}>
@@ -513,7 +513,7 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
                     </div>}
                   </>
                 ) : (
-                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", minHeight: "220px", color: "var(--text-3)", textAlign: "center", padding: "24px", background: "rgba(255,255,255,0.02)", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.04)" }}>
+                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", minHeight: "220px", color: "var(--text-3)", textAlign: "center", padding: "24px", background: "var(--bg-raised)", borderRadius: "var(--radius-m)", border: "1px solid var(--line)" }}>
                     <div style={{ fontSize: "28px", marginBottom: "10px" }}>📷</div>
                     <div style={{ fontSize: "12px", fontWeight: "500", lineHeight: "1.5" }}>
                       {t("pocket.emptyHint")}

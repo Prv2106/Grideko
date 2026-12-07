@@ -45,6 +45,8 @@ function LibrarySidebar({
             className="sidebar-toggle-btn"
             onClick={onToggleCollapsed}
             title={t(collapsed ? "library.expand" : "library.collapse")}
+            aria-label={t(collapsed ? "library.expand" : "library.collapse")}
+            aria-expanded={!collapsed}
           >
             {collapsed ? <IconChevL /> : <IconChevR />}
           </button>
@@ -90,16 +92,10 @@ function LibrarySidebar({
                   <FolderOptions folders={folders} />
                 </select>
                 <SortSelect className="library-folder-select" value={sort} onChange={onSortChange} />
-                <div className="library-pricing-toggle">
-                  <span className="library-pricing-label">€</span>
-                  <button
-                    className={"library-pricing-btn" + (pricingActive ? " active" : "")}
-                    onClick={onTogglePricing}
-                    title={t(pricingActive ? "price.hide" : "price.show")}
-                  >
-                    {pricingActive ? "On" : "Off"}
-                  </button>
-                </div>
+                <label className="toolbar-switch" title={t(pricingActive ? "price.hide" : "price.show")}>
+                  <span>€</span>
+                  <input type="checkbox" role="switch" checked={pricingActive} onChange={onTogglePricing} aria-label={t("app.prices")} />
+                </label>
               </div>
 
               {pricingActive && (

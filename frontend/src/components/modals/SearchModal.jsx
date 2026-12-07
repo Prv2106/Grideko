@@ -69,7 +69,7 @@ export default function SearchModal({
       <div className="liquid-glass-modal" role="dialog" aria-modal="true" aria-label={title ?? t("search.title")}>
         <div className="liquid-glass-header">
           <h2>{title ?? t("search.title")}</h2>
-          <button className="liquid-glass-close-btn" onClick={onClose} title={t("common.close")}>&times;</button>
+          <button className="liquid-glass-close-btn" onClick={onClose} title={t("common.close")} aria-label={t("common.close")}>&times;</button>
         </div>
 
         <form className="search-form" onSubmit={submit}>
@@ -84,7 +84,7 @@ export default function SearchModal({
               disabled={loading}
               autoFocus
             />
-            <button type="submit" className="liquid-glass-search-btn" disabled={!canSearch} title={t("search.submit")}>
+            <button type="submit" className="liquid-glass-search-btn" disabled={!canSearch} title={t("search.submit")} aria-label={t("search.submit")}>
               {loading ? <div className="online-card-spinner" style={{ width: 14, height: 14 }} /> : <IconSearch />}
             </button>
           </div>
@@ -184,13 +184,13 @@ export default function SearchModal({
                           <span
                             style={{
                               marginLeft: "8px",
-                              fontSize: "9px",
-                              background: "rgba(255,255,255,0.08)",
+                              fontSize: "11px",
+                              background: "var(--bg-hover)",
                               padding: "2px 6px",
                               borderRadius: "4px",
                               color: "var(--text-2)",
                               fontWeight: "600",
-                              border: "1px solid rgba(255,255,255,0.06)",
+                              border: "1px solid var(--line)",
                             }}
                           >
                             {card.language}

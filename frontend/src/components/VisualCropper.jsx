@@ -202,20 +202,16 @@ export default function VisualCropper({ imagePath, onClose, onSave }) {
   };
 
   return (
-    <div className="modal-backdrop" style={{ zIndex: 1000, background: "rgba(8, 8, 12, 0.85)", backdropFilter: "blur(8px)" }}>
-      <div className="modal" style={{ 
+    <div className="modal-backdrop" style={{ zIndex: 1000 }}>
+      <div className="modal" role="dialog" aria-modal="true" aria-label={t("crop.title")} style={{ 
         maxWidth: "600px", 
         width: "95%", 
         height: "85vh", 
         display: "flex", 
         flexDirection: "column", 
         padding: "24px",
-        background: "rgba(18, 18, 28, 0.95)",
-        border: "1px solid rgba(255, 255, 255, 0.08)",
-        borderRadius: "16px",
-        boxShadow: "0 20px 40px rgba(0, 0, 0, 0.6)"
       }} onClick={(e) => e.stopPropagation()}>
-        <h3 style={{ margin: "0 0 6px 0", color: "#fff" }}>{t("crop.title")}</h3>
+        <h3 style={{ margin: "0 0 6px 0" }}>{t("crop.title")}</h3>
         <div style={{ fontSize: "12px", color: "var(--text-3)", marginBottom: "16px" }}>
           {t("crop.hint")}
         </div>
@@ -272,7 +268,7 @@ export default function VisualCropper({ imagePath, onClose, onSave }) {
                     width: `${crop.w}%`,
                     height: `${crop.h}%`,
                     border: "2px solid var(--accent)",
-                    boxShadow: "0 0 16px color-mix(in srgb, var(--danger) 40%, transparent)",
+                    boxShadow: "0 0 0 1px rgba(0, 0, 0, 0.4)",
                     cursor: "move",
                     pointerEvents: "auto",
                   }}
@@ -336,8 +332,8 @@ export default function VisualCropper({ imagePath, onClose, onSave }) {
         
         {/* Modal Actions */}
         <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", marginTop: "20px" }}>
-          <button type="button" className="btn" style={{ padding: "8px 18px", borderRadius: "8px" }} onClick={onClose}>{t("common.cancel")}</button>
-          <button type="button" className="btn btn-primary" style={{ padding: "8px 18px", borderRadius: "8px" }} onClick={handleSave} disabled={saving}>{saving ? t("crop.saving") : t("crop.save")}</button>
+          <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
+          <button type="button" className="btn btn-primary" onClick={handleSave} disabled={saving}>{saving ? t("crop.saving") : t("crop.save")}</button>
         </div>
       </div>
     </div>

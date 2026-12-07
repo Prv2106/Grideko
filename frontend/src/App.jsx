@@ -1221,7 +1221,7 @@ export default function App() {
           </div>
           <div className="undo-banner-actions">
             <button className="btn-undo" onClick={handleUndoImport}>{t("import.undo")}</button>
-            <button className="btn-undo-dismiss" onClick={handleDismissUndo} title={t("common.close")}>&times;</button>
+            <button className="btn-undo-dismiss" onClick={handleDismissUndo} title={t("common.close")} aria-label={t("common.close")}>&times;</button>
           </div>
         </div>
       )}
@@ -1349,6 +1349,9 @@ export default function App() {
                     className={"btn btn-icon" + (activePopover === "zoom" ? " active" : "")} 
                     onClick={() => setActivePopover(activePopover === "zoom" ? null : "zoom")}
                     title={t("app.zoom")}
+                    aria-label={t("app.zoom")}
+                    aria-haspopup="dialog"
+                    aria-expanded={activePopover === "zoom"}
                   >
                     <IconZoom />
                   </button>
@@ -1400,6 +1403,9 @@ export default function App() {
                     className={"btn btn-icon" + (activePopover === "color" ? " active" : "")} 
                     onClick={() => setActivePopover(activePopover === "color" ? null : "color")}
                     title={t("app.colors")}
+                    aria-label={t("app.colors")}
+                    aria-haspopup="dialog"
+                    aria-expanded={activePopover === "color"}
                   >
                     <IconPalette />
                   </button>
@@ -1575,7 +1581,7 @@ export default function App() {
       {/* === Selective Export Modal === */}
       {showExportModal && (
         <div className="liquid-glass-backdrop" onClick={() => setShowExportModal(false)}>
-          <div className="liquid-glass-modal" style={{ maxWidth: "550px", height: "auto", maxHeight: "90vh" }} onClick={(e) => e.stopPropagation()}>
+          <div className="liquid-glass-modal" role="dialog" aria-modal="true" aria-label={t("export.title")} style={{ maxWidth: "550px", height: "auto", maxHeight: "90vh" }} onClick={(e) => e.stopPropagation()}>
             <div className="liquid-glass-header">
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <IconDownload />
@@ -1695,7 +1701,7 @@ export default function App() {
       {/* === Selective Import Preview Modal === */}
       {showImportPreviewModal && importPreviewData && (
         <div className="liquid-glass-backdrop" onClick={() => setShowImportPreviewModal(false)}>
-          <div className="liquid-glass-modal" style={{ maxWidth: "550px", height: "auto", maxHeight: "90vh" }} onClick={(e) => e.stopPropagation()}>
+          <div className="liquid-glass-modal" role="dialog" aria-modal="true" aria-label={t("import.title")} style={{ maxWidth: "550px", height: "auto", maxHeight: "90vh" }} onClick={(e) => e.stopPropagation()}>
             <div className="liquid-glass-header">
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <IconUpload />
@@ -1850,8 +1856,8 @@ export default function App() {
       {/* === PDF Generation Progress Modal === */}
       {pdfState.isGenerating && (
         <div className="modal-backdrop" style={{ zIndex: 999 }}>
-          <div className="modal" style={{ maxWidth: "340px", width: "100%", padding: "28px", display: "flex", flexDirection: "column", gap: "16px" }}>
-            <h3 style={{ margin: 0, fontSize: "16px", fontWeight: "600", color: "var(--text-1)" }}>{t("pdf.title")}</h3>
+          <div className="modal" role="dialog" aria-modal="true" aria-label={t("pdf.title")} aria-busy="true" style={{ maxWidth: "340px", width: "100%", display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
+            <h3 style={{ margin: 0 }}>{t("pdf.title")}</h3>
             <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
               <div className="pdf-spinner" />
               <div style={{ flex: 1 }}>
@@ -1930,7 +1936,7 @@ export default function App() {
             {toast.action && (
               <button className="toast-action" onClick={() => { toast.action.run(); dismissToast(toast.id); }}>{toast.action.label}</button>
             )}
-            <button className="toast-close" onClick={() => dismissToast(toast.id)} title={t("common.close")}>&times;</button>
+            <button className="toast-close" onClick={() => dismissToast(toast.id)} title={t("common.close")} aria-label={t("common.close")}>&times;</button>
           </div>
         ))}
       </div>

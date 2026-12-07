@@ -88,7 +88,7 @@ export default function LibraryModal({
             <IconLibrary />
             <h2>{pickLabel ?? t("libraryModal.title")}</h2>
           </div>
-          <button className="liquid-glass-close-btn" onClick={onClose} title={t("common.close")}>&times;</button>
+          <button className="liquid-glass-close-btn" onClick={onClose} title={t("common.close")} aria-label={t("common.close")}>&times;</button>
         </div>
 
         <div className="library-modal-body">

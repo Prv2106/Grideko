@@ -3,7 +3,7 @@ import { t } from "../../i18n/index.js";
 export default function AboutModal({ onClose }) {
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal about-modal" onClick={(event) => event.stopPropagation()} role="dialog" aria-labelledby="about-title">
+      <div className="modal about-modal" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="about-title">
         <img src="/logo.jpg" alt="" className="about-logo" />
         <h3 id="about-title">Grideko</h3>
         <p>{t("about.intro")}</p>

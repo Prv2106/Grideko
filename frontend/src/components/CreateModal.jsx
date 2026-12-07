@@ -30,7 +30,7 @@ function ColorField({ label, presets, value, onChange }) {
                 borderRadius: "50%",
                 background: item.value,
                 display: "inline-block",
-                border: "1px solid rgba(255,255,255,0.1)",
+                border: "1px solid var(--line-strong)",
               }}
             />
             {t(item.name)}
@@ -69,8 +69,8 @@ export default function CreateModal({ onClose, onCreate }) {
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <form className="modal" onClick={(event) => event.stopPropagation()} onSubmit={submit}>
-        <h3>{t("create.title")}</h3>
+      <form className="modal" role="dialog" aria-modal="true" aria-labelledby="create-title" onClick={(event) => event.stopPropagation()} onSubmit={submit}>
+        <h3 id="create-title">{t("create.title")}</h3>
         <div className="field">
           <label htmlFor="binder-name">{t("create.name")}</label>
           <input id="binder-name" value={name} onChange={(event) => setName(event.target.value)} placeholder={t("create.namePlaceholder")} autoFocus required />
