@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import Shelf from "./Shelf.jsx";
 
 const shelves = [{ id: "s1", name: "Pokémon" }, { id: "s2", name: "Yu-Gi-Oh!" }];
@@ -11,9 +11,9 @@ const binders = [
 function setup(props) {
   const handlers = {
     onOpen: vi.fn(), onCreate: vi.fn(), onPrepare: vi.fn(), onAddShelf: vi.fn(), onRenameShelf: vi.fn(),
-    onDeleteShelf: vi.fn(), onMoveBinder: vi.fn(), onOpenLibrary: vi.fn(), onOpenSettings: vi.fn(), onAbout: vi.fn(),
+    onDeleteShelf: vi.fn(), onMoveBinder: vi.fn(), onOpenLibrary: vi.fn(), onOpenSettings: vi.fn(), onAbout: vi.fn(), onToggleMusic: vi.fn(),
   };
-  render(<Shelf shelves={shelves} binders={binders} animate={false} {...handlers} {...props} />);
+  render(<Shelf shelves={shelves} binders={binders} animate={false} music={false} {...handlers} {...props} />);
   return handlers;
 }
 
@@ -23,20 +23,31 @@ function dataTransfer() {
   return { types: [], setData(type, value) { data[type] = value; this.types.push(type); }, getData: (type) => data[type] };
 }
 
+// jsdom has no 2D canvas: a context whose drawing calls do nothing.
+const fakeContext = () => ({ clearRect() {}, beginPath() {}, arc() {}, fill() {} });
+
 describe("Shelf", () => {
-  it("shows the drifting dust only when animations are on", () => {
+  beforeEach(() => { HTMLCanvasElement.prototype.getContext = fakeContext; });
+  afterEach(() => { delete HTMLCanvasElement.prototype.getContext; });
+
+  it("hangs three lamps over the wall, with drifting dust only when animations are on", () => {
     setup();
-    expect(screen.queryByTestId("shelf-dust")).toBeNull();
-  });
-
-  it("renders the dust layer, hidden from screen readers, when animations are on", () => {
+    expect(document.querySelectorAll(".spotlights[aria-hidden='true'] .spot-lamp")).toHaveLength(3);
+    expect(screen.queryByTestId("spot-motes")).toBeNull();
+    cleanup();
     setup({ animate: true });
-    const dust = screen.getByTestId("shelf-dust");
-    expect(dust.getAttribute("aria-hidden")).toBe("true");
-    expect(dust.children.length).toBe(18);
+    expect(screen.getByTestId("spot-motes")).toBeTruthy();
   });
 
-  it("groups spines under titled shelves, each with its own new-binder slot", () => {
+  it("toggles the music from the top bar, showing whether it plays", () => {
+    const handlers = setup({ music: true });
+    const button = screen.getByRole("button", { name: "Spegni la musica" });
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(button);
+    expect(handlers.onToggleMusic).toHaveBeenCalled();
+  });
+
+  it("groups binders under titled shelves, each with its own new-binder slot", () => {
     const handlers = setup();
     const pokemon = screen.getByRole("region", { name: "Pokémon" });
     expect(within(pokemon).getByRole("heading", { name: "Pokémon" })).toBeTruthy();
@@ -62,7 +73,7 @@ describe("Shelf", () => {
     expect(screen.queryByRole("menuitem", { name: "Elimina" })).toBeNull();
   });
 
-  it("moves a spine dropped on another shelf, and ignores drops on its own", () => {
+  it("moves a binder dropped on another shelf, and ignores drops on its own", () => {
     const handlers = setup();
     const transfer = dataTransfer();
     fireEvent.dragStart(screen.getByTitle('Apri "Principale"'), { dataTransfer: transfer });
@@ -98,8 +109,8 @@ describe("Shelf", () => {
       expect(handlers.onPrepare).toHaveBeenCalledWith(binders[0]);
       expect(handlers.onOpen).not.toHaveBeenCalled();
       await vi.waitFor(() => expect(handlers.onOpen).toHaveBeenCalledWith("a"));
-      // Room fade, grow, spine fade, zipper and cover swing.
-      expect(animate).toHaveBeenCalledTimes(5);
+      // Room fade, flight to the middle, cover swing.
+      expect(animate).toHaveBeenCalledTimes(3);
     } finally {
       delete Element.prototype.animate;
     }

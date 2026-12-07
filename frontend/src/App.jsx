@@ -34,6 +34,7 @@ import {
   IconZoom,
 } from "./components/icons.jsx";
 import { parseSlotInfo } from "./utils/slots.js";
+import { piano } from "./utils/piano.js";
 import { buildBinderPdf } from "./utils/pdf.js";
 import { uploadFolderId } from "./utils/sort.js";
 import { downloadBlob } from "./utils/download.js";
@@ -50,7 +51,14 @@ export default function App() {
   const [activeId, setActiveId] = useState(null);
   const [shelfOnStart, setShelfOnStart] = useStoredFlag("grideko.shelfOnStart", true);
   const [animations, setAnimations] = useStoredFlag("grideko.animations", true);
+  const [music, setMusic] = useStoredFlag("grideko.music", false);
   const [showShelf, setShowShelf] = useState(shelfOnStart);
+
+  useEffect(() => {
+    if (!music) return undefined;
+    piano.start();
+    return piano.stop;
+  }, [music]);
   const [pageIdx, setPageIdx] = useState(0);
   const [flipState, setFlipState] = useState({
     isFlipping: false,
@@ -1246,6 +1254,8 @@ export default function App() {
           shelves={shelves}
           binders={binders}
           animate={animations}
+          music={music}
+          onToggleMusic={() => setMusic(!music)}
           onOpen={openBinder}
           onCreate={openCreateBinder}
           onPrepare={prepareBinder}
@@ -1583,6 +1593,8 @@ export default function App() {
           onShelfOnStartChange={setShelfOnStart}
           animations={animations}
           onAnimationsChange={setAnimations}
+          music={music}
+          onMusicChange={setMusic}
           onExport={() => { setShowSettings(false); handleExportBackup(); }}
           onImport={(event) => { setShowSettings(false); handleImportBackup(event); }}
           recentlyDeleted={recentlyDeleted}

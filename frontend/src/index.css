@@ -1,8 +1,9 @@
 /* ===== Grideko design tokens (see DESIGN.md) ===== */
 
-/* A binder page is a black sheet in both themes, so it always takes the dark tokens. */
+/* A binder page is a black sheet and the shelf a dark gallery in both themes, so they always take the dark tokens. */
 :root,
-.page-panel {
+.page-panel,
+.shelf {
   color-scheme: dark;
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --font-engraved: Georgia, "Times New Roman", serif;
@@ -113,6 +114,8 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {
+  /* The theme's background, still reachable inside the always-dark shelf (its opening fades into it). */
+  --theme-bg: var(--bg-app);
   font: var(--text-body);
   background: var(--bg-app);
   color: var(--text-1);
@@ -2971,9 +2974,15 @@ body.light .option-card.active {
 }
 
 /* Respect the system "reduce motion" setting: no background animation or flips. */
-/* ===== Shelf landing screen ===== */
-/* Full-window bookcase standing in a room rendered in Blender (build/shelf.blend, scene "GridekoRoom"). */
+/* ===== Shelf landing screen: a dark gallery (DESIGN.md §7) ===== */
+/* Always dark (it takes the dark tokens at the top of this file): the lamps need a night to light. */
 .shelf {
+  --accent: #d3b06a;
+  --accent-text: #2a1f0c;
+  --text-1: #efe8dc;
+  --bg-raised: var(--glass-raised);
+  --bg-hover: var(--glass-hover);
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -2981,256 +2990,239 @@ body.light .option-card.active {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: #120c08;
-  color: #f3e9dc;
+  background: linear-gradient(#202228, #121316);
+  color: var(--text-1);
   animation: fadeIn 0.3s ease-out;
 }
 
-/* The room sits a little larger than the window so the parallax never shows an edge. */
-.shelf-room {
+/* The lighting sits over the wall and its binders; labels, captions and the top bar stay above it. */
+.spotlights { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.spot-motes, .spot-beams { position: absolute; inset: 0; width: 100%; height: 100%; }
+.spot-night {
   position: absolute;
-  inset: -12px;
-  z-index: -2;
-  background: url("/shelf/room.webp") center bottom / cover no-repeat;
-  transform: translate3d(calc(var(--px, 0) * -8px), calc(var(--py, 0) * -6px), 0);
-  transition: transform 600ms var(--ease-out);
+  inset: 0;
+  background: rgba(7, 8, 11, 0.64);
+  mask: var(--m1), var(--m2), var(--m3);
+  mask-composite: intersect;
 }
-
-/* Dust drifting through the lamp's cone of light, clipped to the cone and fading toward the floor. */
-.shelf-dust {
+.spot-warm { position: absolute; inset: 0; mix-blend-mode: soft-light; background: var(--g1), var(--g2), var(--g3); }
+.spot-beams { mix-blend-mode: screen; }
+.spot-lamp {
   position: absolute;
-  z-index: 1;
-  top: 0;
-  left: 50%;
-  width: min(56vw, 760px);
-  height: 72vh;
-  translate: -50% 0;
-  pointer-events: none;
-  clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%);
-  mask-image: linear-gradient(to bottom, #000 10%, transparent 95%);
-  transform: translate3d(calc(var(--px, 0) * -14px), calc(var(--py, 0) * -10px), 0);
-  transition: transform 600ms var(--ease-out);
+  top: -6px;
+  width: 26px;
+  height: 40px;
+  margin-left: -13px;
+  border-radius: 6px 6px 12px 12px;
+  background: linear-gradient(90deg, #2b2b2f, #4b4a4f 45%, #232326);
+  transform-origin: 50% 0;
 }
-.shelf-dust span {
+.spot-lamp::after {
+  content: "";
   position: absolute;
-  top: 100%;
+  left: 4px;
+  right: 4px;
+  bottom: -3px;
+  height: 6px;
   border-radius: 50%;
-  background: rgba(255, 228, 180, 0.85);
-  box-shadow: 0 0 4px rgba(255, 210, 150, 0.6);
-  opacity: 0;
-  animation: dustDrift linear infinite;
-  will-change: transform, opacity;
-}
-
-@keyframes dustDrift {
-  0% { transform: translate3d(0, 0, 0); opacity: 0; }
-  15% { opacity: 0.7; }
-  85% { opacity: 0.5; }
-  100% { transform: translate3d(var(--drift), -72vh, 0); opacity: 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .shelf-dust { display: none; }
-  .shelf-room { transform: none; }
-  .pocket:not(.empty):hover { transform: none; }
-  .pocket:not(.empty)::after { display: none; }
+  background: #fff4dd;
+  box-shadow: 0 0 14px 4px rgba(255, 230, 180, 0.7);
 }
 
 .shelf-topbar {
   position: relative;
-  z-index: 2;
+  z-index: 3;
+  height: 72px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 24px;
-  background: linear-gradient(rgba(0, 0, 0, 0.55), transparent);
+  padding: 0 18px 0 22px;
 }
-
 .shelf-brand {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  padding: 0;
   border: none;
   background: none;
   color: inherit;
-  font-size: 15px;
-  font-weight: 700;
+  font: 400 21px/1 var(--font-display);
   cursor: pointer;
 }
-
+.shelf-brand .brand-mark { height: 34px; margin: 0; }
 .shelf-topbar-actions { display: flex; gap: 8px; }
-.shelf-topbar .btn {
-  background: rgba(20, 12, 6, 0.55);
-  border-color: rgba(255, 230, 200, 0.18);
-  color: #f3e9dc;
-  backdrop-filter: blur(6px);
-}
-.shelf-topbar .btn:hover { background: rgba(60, 38, 18, 0.7); }
+.shelf-topbar .btn { min-height: 40px; padding: 0 16px; font-size: 13px; }
+.shelf-topbar .btn-icon { width: 40px; padding: 0; }
+.shelf-topbar .btn svg { width: 17px; height: 17px; }
 
-.shelf-scroll {
+.shelf-wall {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  display: flex;
-  justify-content: center;
-  padding: 16px 32px 72px;
+  scrollbar-width: none;
+  display: grid;
+  align-content: safe center;
+  gap: 56px;
+  padding: 16px 0 80px;
 }
 
-/* One titled shelf; highlighted while a spine is dragged over it. */
-.shelf-section { padding-top: 14px; border-radius: 6px; }
-.shelf-section.drop-target { outline: 2px dashed rgba(250, 204, 21, 0.75); outline-offset: -4px; }
+/* One titled shelf; outlined while a binder is dragged over it. */
+.shelf-section { display: grid; gap: 72px; padding-top: 8px; border-radius: 12px; }
+.shelf-section.drop-target { outline: 2px dashed color-mix(in srgb, var(--accent) 75%, transparent); outline-offset: 8px; }
 
-/* Brass name plate. */
+/* Brass label of a shelf, lit like a museum caption so it reads in the dark. */
 .shelf-plate {
-  width: fit-content;
+  position: relative;
+  z-index: 3;
+  justify-self: center;
   display: flex;
   align-items: center;
   gap: 2px;
-  margin: 0 auto 10px;
-  padding: 3px 4px 3px 14px;
+  padding: 4px 4px 4px 16px;
   border-radius: 3px;
-  background: linear-gradient(180deg, #e2c27a, #a8813a 55%, #8a6a2c);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -1px 0 rgba(0, 0, 0, 0.3), 0 2px 5px rgba(0, 0, 0, 0.6);
-  color: #2b1a08;
+  background: linear-gradient(#e9d6a6, #b99757);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.25), 0 2px 6px rgba(0, 0, 0, 0.5);
+  color: #3b2c12;
 }
-.shelf-plate-name {
-  margin: 0;
-  font: 700 12px/1.3 Georgia, "Times New Roman", serif;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
-  user-select: none;
-  cursor: default;
-}
-.shelf-plate .action-menu-btn { color: #3b2608; }
+.shelf-plate-name { margin: 0; font: 400 15px/1.3 var(--font-display); user-select: none; cursor: default; }
+.shelf-plate .action-menu-btn { color: #3b2c12; }
 .shelf-plate .action-menu-btn:hover,
 .shelf-plate .action-menu-btn[aria-expanded="true"] { background: rgba(0, 0, 0, 0.12); color: #2b1a08; }
 
-/* The bookcase: dark walnut back panel inside a lighter frame. */
-.shelf-case {
-  width: min(100%, 980px);
-  height: fit-content;
-  margin: auto 0;
-  padding: 0 30px;
-  border-radius: 10px;
-  background: #1c110a;
-  box-shadow:
-    0 0 0 14px #5a3a20,
-    0 0 0 16px #2a190b,
-    0 30px 60px rgba(0, 0, 0, 0.6),
-    inset 0 0 60px rgba(0, 0, 0, 0.7);
-}
-
-/* One rendered row (walnut back panel + oak plank), made in Blender: build/shelf.blend. */
-.shelf-row {
+/* A ledge: binders standing on a thick pane of glass. */
+.shelf-ledge {
   position: relative;
-  padding-top: 16px;
-  margin: 0 -30px 18px;
-  padding-left: 30px;
-  padding-right: 30px;
-  background: url("/shelf/shelf-row.webp") center bottom / 100% 100% no-repeat;
-  box-shadow: inset 0 18px 24px -12px rgba(0, 0, 0, 0.7);
-}
-
-.shelf-books {
   display: flex;
+  justify-content: center;
   align-items: flex-end;
-  gap: 6px;
-  min-height: 270px;
-  padding: 0 12px;
-  /* Contact shadow of the books on the plank. */
-  filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.45));
+  gap: clamp(40px, 4vw, 72px);
+  padding: 0 6vw 20px;
+}
+.shelf-glass { position: absolute; left: 7vw; right: 7vw; bottom: 0; height: 32px; pointer-events: none; }
+/* Top face, seen from a little above: clear, bending what lies behind it. */
+.shelf-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 12px;
+  clip-path: polygon(1.5% 0, 98.5% 0, 100% 100%, 0 100%);
+  background: linear-gradient(rgba(255, 255, 255, 0.03), rgba(200, 240, 225, 0.14));
+  backdrop-filter: blur(2px) saturate(140%);
+  backdrop-filter: url(#lg-refract) blur(2px) saturate(140%);
+}
+/* The cut edge: float glass is green where you see its thickness. */
+.shelf-glass::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 12px;
+  border-radius: 2px;
+  background: linear-gradient(rgba(214, 255, 240, 0.5), rgba(110, 180, 160, 0.3) 45%, rgba(50, 110, 95, 0.45));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 -1px 0 rgba(255, 255, 255, 0.3), 0 20px 34px rgba(0, 0, 0, 0.5);
+}
+/* Caustics: lamp light bent by the pane onto the wall below, rippled by the refraction filter. */
+.shelf-ledge::after {
+  content: "";
+  position: absolute;
+  left: 10vw;
+  right: 10vw;
+  top: 100%;
+  height: 54px;
+  pointer-events: none;
+  background: repeating-radial-gradient(ellipse 60% 140% at 50% -20%, rgba(205, 255, 238, 0.16) 0 1.5px, transparent 2.5px 10px);
+  mask: radial-gradient(50% 100% at 50% 0, #000, transparent 75%);
+  filter: url(#lg-refract);
 }
 
-/* Reserves the plank drawn at the bottom of the row image. */
-.shelf-plank {
-  height: 23px;
-}
-
-.shelf-spine {
+/* A binder in three-quarter view, its brass label on the cover. */
+.shelf-binder {
   position: relative;
-  height: 250px;
-  flex-shrink: 0;
-  border: none;
-  border-radius: 5px 5px 3px 3px;
-  padding: 18px 0 14px;
+  width: clamp(128px, 10.5vw, 176px);
+  aspect-ratio: 128 / 168;
+  margin-bottom: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+/* Contact shadow on the glass. */
+.shelf-binder::before {
+  content: "";
+  position: absolute;
+  left: 4%;
+  right: -6%;
+  bottom: -6px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  filter: blur(5px);
+}
+.shelf-binder-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px 9px 9px 4px;
+  background: radial-gradient(120% 80% at 30% 15%, rgba(255, 255, 255, 0.16), transparent 55%), var(--binder-color);
+  box-shadow: inset 14px 0 0 rgba(0, 0, 0, 0.28), inset 15px 0 0 rgba(255, 255, 255, 0.08), 0 10px 18px rgba(0, 0, 0, 0.5);
+  transform: perspective(600px) rotateY(-16deg);
+  transform-origin: 0 100%;
+  transition: transform 0.45s cubic-bezier(0.3, 1.4, 0.5, 1);
+  /* Its reflection in the glass top. */
+  -webkit-box-reflect: below 3px linear-gradient(transparent 84%, rgba(255, 255, 255, 0.2));
+}
+.shelf-binder:hover .shelf-binder-face,
+.shelf-binder:focus-visible .shelf-binder-face { transform: perspective(600px) translateY(-10px) rotateY(-6deg); }
+.shelf-binder:focus-visible { outline: none; }
+.shelf-binder:focus-visible .shelf-binder-face { outline: 2px solid var(--accent); outline-offset: 4px; }
+.shelf-binder.pulled { visibility: hidden; }
+
+.shelf-binder-plate {
+  position: absolute;
+  left: 24%;
+  right: 12%;
+  top: 16%;
+  padding: 5px 6px;
+  border-radius: 3px;
+  background: linear-gradient(#e9d6a6, #b99757);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 2px 4px rgba(0, 0, 0, 0.35);
+  color: #3b2c12;
+  font: 400 clamp(12px, 0.9vw, 14px)/1.15 var(--font-display);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+/* Caption under the ledge, above the night like the shelf label. */
+.shelf-binder-meta {
+  position: absolute;
+  z-index: 3;
+  top: 100%;
+  left: -16px;
+  right: -16px;
+  margin-top: 34px;
+  font: var(--text-label);
+  color: var(--text-2);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.shelf-binder-new .shelf-binder-face {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  cursor: pointer;
-  color: rgba(255, 255, 255, 0.92);
-  /* Rounded spine: dark edges, lit centre, cover color in between. */
-  background:
-    linear-gradient(90deg, rgba(0, 0, 0, 0.55) 0%, rgba(255, 255, 255, 0.0) 18%, rgba(255, 255, 255, 0.16) 46%, rgba(255, 255, 255, 0.0) 70%, rgba(0, 0, 0, 0.6) 100%),
-    radial-gradient(rgba(0, 0, 0, 0.12) 1px, transparent 0) 0 0 / 3px 3px,
-    var(--binder-color);
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* Zipper running down the spine edge. */
-.shelf-spine::before {
-  content: "";
-  position: absolute;
-  top: 8px;
-  bottom: 8px;
-  right: 5px;
-  width: 3px;
-  background: repeating-linear-gradient(180deg, #6b7280 0 2px, transparent 2px 4px);
-  opacity: 0.7;
-}
-
-.shelf-spine:hover,
-.shelf-spine:focus-visible {
-  transform: translateY(-10px);
-}
-
-.shelf-spine:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
-
-.shelf-spine.pulled {
-  visibility: hidden;
-}
-
-.shelf-spine-label {
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  max-height: 190px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
-}
-
-.shelf-spine-meta {
-  font-size: 10px;
-  font-weight: 600;
-  padding: 2px 4px;
-  border-radius: 3px;
-  background: rgba(0, 0, 0, 0.35);
-}
-
-.shelf-spine-new {
-  width: 56px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1.5px dashed rgba(255, 255, 255, 0.25);
   justify-content: center;
-  gap: 12px;
-  color: rgba(255, 255, 255, 0.7);
+  gap: 8px;
+  border: 1.5px dashed rgba(255, 240, 215, 0.3);
+  background: rgba(255, 240, 215, 0.03);
+  box-shadow: none;
+  color: var(--text-2);
+  font: var(--text-label);
+  -webkit-box-reflect: unset;
 }
+.shelf-binder-new::before { display: none; }
+.shelf-binder-new svg { width: 22px; height: 22px; }
 
-.shelf-spine-new::before {
-  display: none;
-}
-
-/* Binder being pulled out and opened (animated from Shelf.jsx). */
+/* Binder taken down and opened (animated from Shelf.jsx). */
 .shelf-opening-backdrop {
   position: fixed;
   inset: 0;
@@ -3240,11 +3232,10 @@ body.light .option-card.active {
   justify-content: center;
   pointer-events: none;
 }
-
 .shelf-opening-dim {
   position: absolute;
   inset: 0;
-  background: var(--bg-app);
+  background: var(--theme-bg);
   opacity: 0;
   will-change: opacity;
 }
@@ -3256,66 +3247,58 @@ body.light .option-card.active {
   animation: fadeIn 0.45s ease-out;
 }
 
+/* The first page sits right of centre; the cover opens onto the left half, as the spread will. */
 .shelf-opening {
   position: relative;
-  height: min(70vh, 540px);
-  aspect-ratio: 3 / 4;
-  transform-origin: center;
-  perspective: 1400px;
+  height: min(68vh, 560px);
+  aspect-ratio: 5 / 7;
+  translate: 50% 0;
+  perspective: 2000px;
   will-change: transform;
 }
-
-.shelf-opening-lining,
+.shelf-opening-page,
 .shelf-opening-cover,
-.shelf-spine-face {
+.shelf-opening-inside { position: absolute; inset: 0; border-radius: 4px 12px 12px 4px; }
+.shelf-opening-page { background: #111214; box-shadow: 0 30px 60px rgba(0, 0, 0, 0.6); }
+/* The page's pockets, as many as the binder has. */
+.shelf-opening-page::before {
+  content: "";
   position: absolute;
-  inset: 0;
-  border-radius: 14px;
+  inset: 7% 6%;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--cols) - 6px), #111214 0 calc(100% / var(--cols))),
+    repeating-linear-gradient(transparent 0 calc(100% / var(--rows) - 6px), #111214 0 calc(100% / var(--rows))),
+    rgba(255, 255, 255, 0.06);
 }
-
-.shelf-opening-lining {
-  background: color-mix(in srgb, var(--binder-color) 22%, #08080a);
-  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.6);
-}
-
 .shelf-opening-cover {
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.3)),
-    var(--binder-color);
   transform-origin: left center;
-  backface-visibility: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  will-change: transform, opacity;
-  box-shadow: inset 0 0 0 6px color-mix(in srgb, var(--binder-color) 70%, #000), inset 0 0 0 7px rgba(255, 255, 255, 0.15);
-}
-
-.shelf-spine-face {
-  background:
-    linear-gradient(90deg, rgba(0, 0, 0, 0.55), rgba(255, 255, 255, 0.16) 46%, rgba(0, 0, 0, 0.6)),
-    var(--binder-color);
-  will-change: opacity;
-}
-
-.shelf-opening-puller {
-  position: absolute;
-  top: 14px;
-  right: -7px;
-  width: 14px;
-  height: 22px;
-  border-radius: 4px;
-  background: linear-gradient(135deg, #9ca3af, #374151);
-  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.5);
-  z-index: 3;
+  transform-style: preserve-3d;
+  background: radial-gradient(120% 80% at 30% 15%, rgba(255, 255, 255, 0.16), transparent 55%), var(--binder-color);
+  box-shadow: inset 14px 0 0 rgba(0, 0, 0, 0.28), inset 15px 0 0 rgba(255, 255, 255, 0.08);
   will-change: transform;
 }
-
-.shelf-back-btn {
-  width: 28px;
-  height: 28px;
-  margin-right: 10px;
+.shelf-opening-cover,
+.shelf-opening-cover > * { backface-visibility: hidden; }
+.shelf-opening-cover .shelf-binder-plate { padding: 12px; font-size: clamp(18px, 2vw, 28px); }
+/* Inside of the cover, seen once it has swung open. */
+.shelf-opening-inside {
+  transform: rotateY(180deg);
+  border-radius: 12px 4px 4px 12px;
+  background: color-mix(in srgb, var(--binder-color) 22%, #08080a);
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .shelf-binder-face { transition: none; }
+  .pocket:not(.empty):hover { transform: none; }
+  .pocket:not(.empty)::after { display: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .shelf-glass::before { backdrop-filter: none; background: rgba(200, 240, 225, 0.12); }
+}
+
+/* Back to the shelf, from the binder view's top bar. */
+.shelf-back-btn { width: 40px; height: 40px; margin-right: 12px; }
+.shelf-back-btn svg { width: 22px; height: 22px; }
 
 /* Settings dialog. */
 .liquid-glass-modal.compact.settings-modal { max-width: 460px; }
@@ -3367,35 +3350,59 @@ body.light .option-card.active {
   filter: brightness(1.5) contrast(1.15) drop-shadow(0 0 6px rgba(200, 90, 70, 0.45));
 }
 
-/* ===== Launch splash: the logo settles, then the screen fades out ===== */
+/* ===== Launch splash: pulse, then the logo dissolves like smoke ===== */
 .splash {
   position: fixed;
   inset: 0;
   z-index: 3000;
   display: grid;
   place-items: center;
-  background: var(--bg-app);
+  background: #17191d;
   pointer-events: none;
-  animation: fadeOut var(--dur-slow) var(--ease-out) 600ms forwards;
+  animation: fadeOut 1s ease-in-out 1.9s forwards;
 }
+.splash > * { grid-area: 1 / 1; }
 
 .splash-logo {
-  width: min(28vmin, 220px);
+  width: min(44vmin, 380px);
   height: auto;
-  animation: splashIn 480ms var(--spring) both;
+  filter: url(#splash-smoke) drop-shadow(0 0 30px rgba(160, 60, 50, 0.35));
+  animation:
+    splashPulse 1.4s ease-in-out,
+    splashSmoke 1.3s cubic-bezier(0.4, 0, 0.2, 1) 1.2s forwards;
 }
 
-@keyframes splashIn {
-  from { transform: scale(0.94); opacity: 0; }
+/* Soft smoke clouds rising as the logo frays. */
+.splash-puff {
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(200, 198, 205, 0.22), rgba(200, 198, 205, 0.07) 45%, transparent 70%);
+  opacity: 0;
+  filter: blur(18px);
+  animation: splashPuff 1.6s ease-out forwards;
 }
 
+@keyframes splashPulse {
+  0% { transform: scale(0.9); opacity: 0; }
+  25% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.08); }
+  75% { transform: scale(0.98); }
+  100% { transform: scale(1); }
+}
+@keyframes splashSmoke {
+  to { transform: scale(1.25) translateY(-60px); opacity: 0; }
+}
+@keyframes splashPuff {
+  0% { transform: translate(0, 0) scale(0.4); opacity: 0; }
+  40% { opacity: 0.8; }
+  100% { transform: translate(var(--puff-x), var(--puff-y)) scale(2.4); opacity: 0; }
+}
 @keyframes fadeOut {
   to { opacity: 0; }
 }
 
 /* ===== Motion layer (DESIGN.md §6) ===== */
 /* Press feedback on compact controls. */
-:where(.rail-btn, .sidebar-toggle-btn, .liquid-glass-close-btn, .grid-preset, .color-dot, .library-action-btn, .toast-close, .shelf-spine) {
+:where(.rail-btn, .sidebar-toggle-btn, .liquid-glass-close-btn, .grid-preset, .color-dot, .library-action-btn, .toast-close) {
   transition-property: background-color, border-color, color, transform;
   transition-duration: var(--dur-base);
   transition-timing-function: var(--spring);
@@ -3521,4 +3528,31 @@ body.light .option-card.active {
 .app.no-motion .ambient-layer img { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .ambient-layer img { animation: none; }
+}
+
+/* ===== Liquid glass controls (liquid-glass-js recipe) ===== */
+/* Buttons are clear pills: a specular top edge, a shaded bottom edge, a light lift, and (Chromium) the
+   #lg-refract filter from index.html bending what lies behind them. State still shows through color and text. */
+:is(.btn, .rail-btn, .sidebar-toggle-btn, .liquid-glass-close-btn, .library-modal-btn, .library-action-btn, .grid-preset, .liquid-glass-search-btn) {
+  border: 1px solid var(--glass-edge-soft);
+  border-radius: 999px;
+  background-color: var(--glass-raised);
+  box-shadow: inset 0 1px 0 var(--glass-edge), inset 0 -1px 0 rgba(0, 0, 0, 0.18), 0 3px 10px rgba(0, 0, 0, 0.18);
+  backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: url(#lg-refract) blur(12px) saturate(160%);
+}
+:is(.btn, .rail-btn, .sidebar-toggle-btn, .liquid-glass-close-btn, .library-modal-btn, .library-action-btn, .grid-preset, .liquid-glass-search-btn):hover:not(:disabled) {
+  box-shadow: inset 0 1px 0 var(--glass-light), inset 0 -1px 0 rgba(0, 0, 0, 0.18), 0 5px 14px rgba(0, 0, 0, 0.24);
+}
+/* The main action is glass tinted with the accent. */
+:is(.btn-primary, .liquid-glass-search-btn) {
+  background-color: color-mix(in srgb, var(--accent) 82%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 60%, #fff);
+  color: var(--accent-text);
+}
+.btn[aria-pressed="true"] { background-color: color-mix(in srgb, var(--accent) 78%, transparent); color: var(--accent-text); }
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass, :is(.liquid-glass-modal, .modal, .header-popover, .action-menu-list, .toast) { background: var(--bg-surface); backdrop-filter: none; }
+  :is(.btn, .rail-btn, .sidebar-toggle-btn, .liquid-glass-close-btn, .library-modal-btn, .library-action-btn, .grid-preset, .liquid-glass-search-btn) { backdrop-filter: none; }
 }

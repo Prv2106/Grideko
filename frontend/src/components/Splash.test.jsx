@@ -12,6 +12,12 @@ describe("Splash", () => {
     expect(container.querySelector(".splash")).toBeNull();
   });
 
+  it("frays the logo through the smoke filter while puffs rise", () => {
+    const { container } = render(<Splash />);
+    expect(container.querySelector("filter#splash-smoke feDisplacementMap")).toBeTruthy();
+    expect(container.querySelectorAll(".splash-puff")).toHaveLength(8);
+  });
+
   it("is skipped when animations are off", () => {
     localStorage.setItem("grideko.animations", "false");
     const { container } = render(<Splash />);

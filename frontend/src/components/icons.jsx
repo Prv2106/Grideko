@@ -162,3 +162,12 @@ export function IconShelf() {
     </svg>
   );
 }
+// Speaker: sound waves when on, a cross when off.
+export function IconMusic({ on }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 9v6h4l5 4V5L8 9z" />
+      <path d={on ? "M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" : "M17 9l5 6M22 9l-5 6"} />
+    </svg>
+  );
+}
