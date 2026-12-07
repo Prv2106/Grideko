@@ -49,6 +49,15 @@ describe("App", () => {
   // These tests exercise the binder view; the shelf has its own tests below.
   beforeEach(() => localStorage.setItem("grideko.shelfOnStart", "false"));
 
+  it("marks the app no-motion when the Animations setting is off", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(state)));
+    localStorage.setItem("grideko.animations", "false");
+    const { container } = render(<App />);
+    await screen.findAllByText("Test Binder");
+    expect(container.querySelector(".app.no-motion")).toBeTruthy();
+    localStorage.removeItem("grideko.animations");
+  });
+
   it("loads state and renders the binder workspace", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(state)));
     render(<App />);

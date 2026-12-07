@@ -1211,7 +1211,7 @@ export default function App() {
   }
 
   return (
-    <div className={"app" + (showShelf ? " shelf-mode" : "")}>
+    <div className={"app" + (showShelf ? " shelf-mode" : "") + (animations ? "" : " no-motion")}>
       {/* Undo Notification Banner */}
       {showUndoBanner && undoDetails && (
         <div className="undo-banner">

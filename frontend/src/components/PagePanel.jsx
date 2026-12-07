@@ -119,7 +119,7 @@ function PagePanel({
           </button>
         )}
       </div>
-      <div className="pocket-grid">
+      <div className="pocket-grid" onPointerMove={moveFoil}>
         {Array.from({ length: total }, (_, index) => {
           if (covered[index]) return null;
           const slotInfo = parseSlotInfo(page.slots[String(index)]);
@@ -218,6 +218,15 @@ function PagePanel({
       </div>
     </div>
   );
+}
+
+// The foil sheen follows the pointer through CSS variables on the hovered pocket, so nothing re-renders.
+function moveFoil(event) {
+  const pocket = event.target.closest(".pocket:not(.empty)");
+  if (!pocket) return;
+  const box = pocket.getBoundingClientRect();
+  pocket.style.setProperty("--mx", ((event.clientX - box.left) / box.width).toFixed(3));
+  pocket.style.setProperty("--my", ((event.clientY - box.top) / box.height).toFixed(3));
 }
 
 export default memo(PagePanel);

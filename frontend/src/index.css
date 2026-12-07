@@ -997,6 +997,36 @@ input[role="switch"]:checked::after { transform: translateX(12px); }
   box-sizing: border-box;
 }
 
+/* Signature moment: a filled pocket tilts toward the pointer and a holographic foil
+   catches the light. PagePanel writes --mx/--my (0..1) on the hovered pocket only. */
+.pocket:not(.empty) {
+  --mx: 0.5;
+  --my: 0.5;
+  transition: border-color var(--transition), box-shadow var(--transition), transform var(--dur-slow) var(--spring);
+}
+.pocket:not(.empty):hover {
+  z-index: 3;
+  transform: perspective(700px) rotateX(calc((0.5 - var(--my)) * 9deg)) rotateY(calc((var(--mx) - 0.5) * 11deg)) scale(1.03);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45), inset 0 2px 8px rgba(0, 0, 0, 0.9);
+}
+.pocket:not(.empty)::after {
+  content: "";
+  position: absolute;
+  inset: 5%;
+  border-radius: 4px;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(circle at calc(var(--mx) * 100%) calc(var(--my) * 100%), rgba(255, 250, 235, 0.42), transparent 42%),
+    linear-gradient(115deg, transparent 22%, rgba(255, 128, 196, 0.2) 36%, rgba(128, 222, 255, 0.2) 50%, rgba(255, 236, 140, 0.2) 64%, transparent 78%);
+  background-size: 100% 100%, 260% 260%;
+  background-position: center, calc(var(--mx) * 100%) calc(var(--my) * 100%);
+  mix-blend-mode: color-dodge;
+  transition: opacity var(--dur-base) var(--ease-out);
+  z-index: 1;
+}
+.pocket:not(.empty):hover::after { opacity: 1; }
+
 .pocket.drag-over {
   border-color: var(--accent);
   box-shadow: 0 0 16px var(--accent-soft), inset 0 2px 8px rgba(0,0,0,0.9);
@@ -1030,26 +1060,30 @@ input[role="switch"]:checked::after { transform: translateX(12px); }
 }
 .pocket img:active { cursor: grabbing; }
 
+/* "Remove" sits on a strip at the bottom of the card, so the card stays visible on hover. */
 .pocket-remove {
-  position: absolute; inset: 0;
-  background: var(--bg-surface);
-  display: flex; align-items: center; justify-content: center;
+  position: absolute; left: 0; right: 0; bottom: 0;
+  padding: 18% 0 8%;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.7));
+  display: flex; align-items: flex-end; justify-content: center;
   opacity: 0;
-  transition: opacity var(--transition);
+  transform: translateY(6px);
+  transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--spring);
   z-index: 2;
 }
-.pocket:hover .pocket-remove { opacity: 1; }
+.pocket:hover .pocket-remove, .pocket:focus-within .pocket-remove { opacity: 1; transform: none; }
 
 .pocket-remove-btn {
-  padding: 4px 10px;
+  padding: 3px 10px;
   border-radius: var(--radius-s);
-  background: color-mix(in srgb, var(--danger) 20%, transparent);
-  border: 1px solid var(--danger);
-  color: #fca5a5;
-  font-size: 11px; font-weight: 500;
-  transition: all var(--transition);
+  background: rgba(20, 12, 6, 0.85);
+  border: 1px solid rgba(255, 240, 220, 0.25);
+  color: #f2ebe1;
+  font: var(--text-caption);
+  transition: background-color var(--transition), border-color var(--transition), transform var(--dur-base) var(--spring);
 }
-.pocket-remove-btn:hover { background: var(--danger); color: #fff; }
+.pocket-remove-btn:hover { background: #b3261e; border-color: transparent; color: #fff; }
+.pocket-remove-btn:active { transform: scale(0.94); }
 
 /* ===== Zoom Control ===== */
 
@@ -2967,6 +3001,8 @@ body.light .option-card.active {
 @media (prefers-reduced-motion: reduce) {
   .shelf-dust { display: none; }
   .shelf-room { transform: none; }
+  .pocket:not(.empty):hover { transform: none; }
+  .pocket:not(.empty)::after { display: none; }
 }
 
 .shelf-topbar {
@@ -3325,6 +3361,29 @@ body.light .option-card.active {
 @keyframes fadeOut {
   to { opacity: 0; }
 }
+
+/* ===== Motion layer (DESIGN.md §6) ===== */
+/* Press feedback on compact controls. */
+:where(.rail-btn, .sidebar-toggle-btn, .liquid-glass-close-btn, .grid-preset, .color-dot, .library-action-btn, .toast-close, .shelf-spine) {
+  transition-property: background-color, border-color, color, transform;
+  transition-duration: var(--dur-base);
+  transition-timing-function: var(--spring);
+}
+:where(.rail-btn, .sidebar-toggle-btn, .liquid-glass-close-btn, .grid-preset, .color-dot, .library-action-btn, .toast-close):active { transform: scale(0.94); transition-duration: var(--dur-fast); }
+
+/* Card grids: new cards rise in, a short stagger ordered by position (sibling-index needs Chromium 138+, Electron 45 ships 140). */
+:is(.card-grid, .library-modal-grid, .liquid-results-grid) > * {
+  animation: cardRise var(--dur-slow) var(--spring) both;
+  animation-delay: calc(min(sibling-index(), 18) * 18ms);
+}
+@keyframes cardRise {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+}
+
+/* The Animations setting turns all of it off, like the system "reduce motion". */
+.app.no-motion :is(.card-grid, .library-modal-grid, .liquid-results-grid) > * { animation: none; }
+.app.no-motion .pocket:not(.empty):hover { transform: none; }
+.app.no-motion .pocket:not(.empty)::after { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }

@@ -39,6 +39,19 @@ function renderPanel(overrides = {}) {
 }
 
 describe("PagePanel", () => {
+  it("moves the foil sheen with the pointer on filled pockets only", () => {
+    const { container } = renderPanel();
+    const [filled, empty] = container.querySelectorAll(".pocket");
+    filled.getBoundingClientRect = () => ({ left: 100, top: 200, width: 200, height: 280 });
+    // jsdom has no PointerEvent: a MouseEvent of type "pointermove" carries the coordinates.
+    const move = (target, clientX, clientY) => target.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, clientX, clientY }));
+    move(screen.getByAltText("Pikachu"), 150, 410);
+    expect(filled.style.getPropertyValue("--mx")).toBe("0.250");
+    expect(filled.style.getPropertyValue("--my")).toBe("0.750");
+    move(empty, 10, 10);
+    expect(empty.style.getPropertyValue("--mx")).toBe("");
+  });
+
   it("renders cards, pockets and pricing metadata", () => {
     renderPanel({ pricingActive: true });
     expect(screen.getByAltText("Pikachu")).toBeTruthy();

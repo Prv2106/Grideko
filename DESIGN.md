@@ -90,12 +90,18 @@ The only animation tool is CSS (transitions, keyframes and `linear()` springs). 
 - Every animation has a purpose: feedback, a change of state, or spatial continuity (spine → open binder,
   page → next page).
 - Modals: scale from 0.98 and fade in with `--spring`; exit in `--dur-fast` with `--ease-out`.
-- Press: `scale(.97)` on `:active`, back with the spring.
+- Press: icon buttons and chips go to `scale(.94)` on `:active` and come back with the spring.
+- Lists of cards rise in with a short stagger (18 ms a card, capped at 18 cards).
 - Only `transform` and `opacity` are animated.
 - Nothing loops forever, except a spinner shown while work is running.
 - `prefers-reduced-motion: reduce` and the "Animations" setting both turn movement into a short fade or
   nothing.
-- One signature moment: taking a binder off the shelf and opening it. The page turn stays as it is.
+- Signature moments, all physical, none on the UI chrome:
+  - taking a binder off the shelf and opening it; the page turn stays as it is;
+  - dust drifting in the shelf's lamp light, with the room shifting slightly under the pointer;
+  - a holographic foil on filled pockets: the light and a thin rainbow sheen follow the pointer and the
+    card tilts a few degrees, like turning a real foil card under a lamp. It is the one gradient allowed,
+    because it sits on the card, not on the interface.
 
 ## 7. Do and don't
 
@@ -108,7 +114,7 @@ The only animation tool is CSS (transitions, keyframes and `linear()` springs). 
   longer lists.
 
 **Don't**
-- No gradient blobs, dot grids, glows, floating dust or pulsing elements.
+- No gradient blobs, dot grids, glows or pulsing elements. Dust lives only in the shelf's lamp light.
 - No uppercase labels with wide tracking (except the engraved plates and spines).
 - No "Powered by" footer inside the app; credits live in About.
 - No disabled pill that only says something is off; hide the value or show an action.
