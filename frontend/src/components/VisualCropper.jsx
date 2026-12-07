@@ -239,7 +239,7 @@ export default function VisualCropper({ imagePath, onClose, onSave }) {
             <img
               ref={imgRef}
               src={imagePath}
-              alt="To crop"
+              alt={t("crop.title")}
               onLoad={handleImageLoad}
               style={{ maxWidth: "100%", maxHeight: "100%", display: "block", userSelect: "none", pointerEvents: "none", borderRadius: "4px" }}
             />

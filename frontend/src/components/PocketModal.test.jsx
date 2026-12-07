@@ -45,7 +45,7 @@ describe("PocketModal", () => {
   it("renders card details and stored price", () => {
     setup({ 0: card.id });
     expect(screen.getByAltText("Pikachu")).toBeTruthy();
-    expect(screen.getByText(/Prezzo attuale salvato: 1,50 €/)).toBeTruthy();
+    expect(screen.getByText(/Prezzo salvato: 1,50 €/)).toBeTruthy();
     expect(screen.getByDisplayValue("https://example.com/pikachu")).toBeTruthy();
   });
 

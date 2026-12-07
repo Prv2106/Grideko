@@ -47,9 +47,9 @@ describe("CreateModal", () => {
     render(<CreateModal onClose={vi.fn()} onCreate={onCreate} />);
     await user.type(screen.getByPlaceholderText("es. Collezione principale"), "Twice");
     await user.click(screen.getByRole("button", { name: "Crea" }));
-    fireEvent.submit(screen.getByRole("button", { name: "Creazione..." }).closest("form"));
+    fireEvent.submit(screen.getByRole("button", { name: "Creazione…" }).closest("form"));
     expect(onCreate).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("button", { name: "Creazione..." }).disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Creazione…" }).disabled).toBe(true);
     finish();
   });
 });

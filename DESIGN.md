@@ -89,7 +89,8 @@ The only animation tool is CSS (transitions, keyframes and `linear()` springs). 
 
 - Every animation has a purpose: feedback, a change of state, or spatial continuity (spine → open binder,
   page → next page).
-- Modals: scale from 0.98 and fade in with `--spring`; exit in `--dur-fast` with `--ease-out`.
+- Modals: scale from 0.98 and fade in with `--spring`. They close at once for now (an animated exit needs
+  the modal to outlive its state, which is a logic change).
 - Press: icon buttons and chips go to `scale(.94)` on `:active` and come back with the spring.
 - Lists of cards rise in with a short stagger (18 ms a card, capped at 18 cards).
 - Only `transform` and `opacity` are animated.

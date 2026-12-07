@@ -154,6 +154,14 @@ describe("App", () => {
     }
   });
 
+  it("localizes the loading screen", () => {
+    setLanguage("en");
+    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+    render(<App />);
+    expect(screen.getByText("Loading…")).toBeTruthy();
+    setLanguage("it");
+  });
+
   it("renders in English when English is chosen", async () => {
     setLanguage("en");
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(state)));

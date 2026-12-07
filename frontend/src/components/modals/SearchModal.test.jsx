@@ -76,7 +76,7 @@ describe("SearchModal", () => {
   it("shows loading and error states", () => {
     setup({ results: [], loading: true, error: "Errore di rete" });
     expect(screen.getByText("Errore di rete")).toBeTruthy();
-    expect(screen.getByText(/Ricerca in corso/)).toBeTruthy();
+    expect(screen.getByText(/Ricerca su TCGdex…/)).toBeTruthy();
   });
 
   it("uses a custom title and action label when filling a pocket", async () => {

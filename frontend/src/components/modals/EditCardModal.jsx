@@ -110,7 +110,7 @@ export default function EditCardModal({
                 <input 
                   id="card-url"
                   type="url"
-                  placeholder="https://..."
+                  placeholder={t("pocket.linkPlaceholder")}
                   className="detail-input"
                   value={form.cardUrl || ""}
                   onChange={e => setForm(prev => ({ ...prev, cardUrl: e.target.value }))}

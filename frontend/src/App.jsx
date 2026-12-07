@@ -1199,7 +1199,7 @@ export default function App() {
 
   // --- Render ---
   if (loading) {
-    return <div className="app" style={{ alignItems: "center", justifyContent: "center" }}><p style={{ color: "var(--text-3)" }}>Caricamento...</p></div>;
+    return <div className="app" style={{ alignItems: "center", justifyContent: "center" }}><p style={{ color: "var(--text-3)" }}>{t("app.loading")}</p></div>;
   }
   if (loadError) {
     return (
