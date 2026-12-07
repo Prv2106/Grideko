@@ -65,18 +65,18 @@ export default function SearchModal({
 
   const canSearch = !loading && (query.trim() || setText.trim());
   return (
-    <div className="liquid-glass-backdrop" style={title ? { zIndex: 1200 } : undefined} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <div className="liquid-glass-modal" role="dialog" aria-modal="true" aria-label={title ?? t("search.title")}>
-        <div className="liquid-glass-header">
+    <div className="glass-backdrop" style={title ? { zIndex: 1200 } : undefined} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <div className="glass-modal" role="dialog" aria-modal="true" aria-label={title ?? t("search.title")}>
+        <div className="glass-header">
           <h2>{title ?? t("search.title")}</h2>
-          <button className="liquid-glass-close-btn" onClick={onClose} title={t("common.close")} aria-label={t("common.close")}>&times;</button>
+          <button className="glass-close-btn" onClick={onClose} title={t("common.close")} aria-label={t("common.close")}>&times;</button>
         </div>
 
         <form className="search-form" onSubmit={submit}>
-          <div className="liquid-glass-search-bar">
+          <div className="glass-search-bar">
             <input
               type="text"
-              className="liquid-glass-search-input"
+              className="glass-search-input"
               placeholder={t("search.placeholder")}
               aria-label={t("search.cardName")}
               value={query}
@@ -84,7 +84,7 @@ export default function SearchModal({
               disabled={loading}
               autoFocus
             />
-            <button type="submit" className="liquid-glass-search-btn" disabled={!canSearch} title={t("search.submit")} aria-label={t("search.submit")}>
+            <button type="submit" className="glass-search-btn" disabled={!canSearch} title={t("search.submit")} aria-label={t("search.submit")}>
               {loading ? <div className="online-card-spinner" style={{ width: 14, height: 14 }} /> : <IconSearch />}
             </button>
           </div>
@@ -139,46 +139,46 @@ export default function SearchModal({
           </div>
         </form>
 
-        {(formError || setsError) && <div className="liquid-glass-error">{formError || setsError}</div>}
-        {error && <div className="liquid-glass-error">{error}</div>}
+        {(formError || setsError) && <div className="glass-error">{formError || setsError}</div>}
+        {error && <div className="glass-error">{error}</div>}
         <div className="search-attribution">{t("search.attribution", { source: current.source })}</div>
 
-        <div className="liquid-results-container">
+        <div className="search-results-container">
           {loading && results.length === 0 ? (
-            <div className="liquid-glass-loading">
-              <div className="liquid-glass-spinner-large" />
+            <div className="glass-loading">
+              <div className="glass-spinner-large" />
               <div style={{ marginTop: "12px", fontSize: "14px" }}>{t("search.loading", { source: current.source })}</div>
             </div>
           ) : results.length > 0 ? (
-            <div className="liquid-results-grid">
+            <div className="search-results-grid">
               {results.map((card) => {
                 const isDownloading = downloadingIds.has(card.id);
                 const isAdded = addedCardIds.has(onlineKey(card));
                 return (
                   <div
                     key={card.id}
-                    className="liquid-card-thumb"
+                    className="search-card-thumb"
                     onClick={() => { if (!isDownloading && !isAdded) onAdd(card); }}
                     style={{ cursor: isAdded ? "default" : isDownloading ? "wait" : "pointer" }}
                     title={isAdded ? t("search.alreadyAdded") : isDownloading ? t("search.downloading") : actionLabel(card)}
                   >
-                    <div className="liquid-card-image-wrapper">
+                    <div className="search-card-image-wrapper">
                       <img src={card.imageUrl} alt={card.name} loading="lazy" />
                       {isDownloading && (
-                        <div className="liquid-card-overlay active">
+                        <div className="search-card-overlay active">
                           <div className="online-card-spinner" />
                         </div>
                       )}
                       {!isDownloading && !isAdded && (
-                        <div className="liquid-card-overlay">
+                        <div className="search-card-overlay">
                           <IconPlus />
                         </div>
                       )}
-                      {isAdded && <div className="liquid-card-added-badge">✓ {t("search.added")}</div>}
+                      {isAdded && <div className="search-card-added-badge">✓ {t("search.added")}</div>}
                     </div>
-                    <div className="liquid-card-info">
-                      <div className="liquid-card-name">{card.name}</div>
-                      <div className="liquid-card-meta">
+                    <div className="search-card-info">
+                      <div className="search-card-name">{card.name}</div>
+                      <div className="search-card-meta">
                         {card.set} • {card.number}
                         {card.language && (
                           <span
@@ -204,7 +204,7 @@ export default function SearchModal({
             </div>
           ) : (
             !loading && (
-              <div className="liquid-empty-state">
+              <div className="search-empty">
                 <IconSearch style={{ width: 48, height: 48, marginBottom: "12px", color: "var(--text-3)" }} />
                 <p>{t("search.empty")}</p>
               </div>

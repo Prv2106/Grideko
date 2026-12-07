@@ -145,3 +145,13 @@ test("gives pre-3.1 binders, also recently deleted ones, the default pocket colo
   assert.equal(state.binders[1].pocketColor, "#b91c1c");
   assert.equal(state.recentlyDeleted[0].pocketColor, "#0d0d0f");
 });
+
+test("turns the old maroon red sleeves, also recently deleted ones, into the lighter red", () => {
+  const state = normalizeState({
+    binders: [{ id: "a", name: "A", pages: [], pocketColor: "#991b1b" }, { id: "b", name: "B", pages: [], pocketColor: "#1e3a8a" }],
+    recentlyDeleted: [{ id: "c", name: "C", pages: [], pocketColor: "#991b1b" }],
+  });
+  assert.equal(state.binders[0].pocketColor, "#e8625c");
+  assert.equal(state.binders[1].pocketColor, "#1e3a8a");
+  assert.equal(state.recentlyDeleted[0].pocketColor, "#e8625c");
+});

@@ -1,7 +1,7 @@
 import { memo, useMemo, useRef, useState } from "react";
 import { IconTrash } from "./icons.jsx";
 import { priceHint, detectLanguageFromName, formatEuro, isOnlineCard, isValidHttpUrl, priceLabel, sumCardPrices, thumbUrl } from "../utils/cards.js";
-import { computeCoveredCells, parseSlotInfo, swapSlots } from "../utils/slots.js";
+import { pageCells, parseSlotInfo, slotImageTransform, swapSlots } from "../utils/slots.js";
 import { t } from "../i18n/index.js";
 
 /**
@@ -25,12 +25,7 @@ function PagePanel({
 }) {
   const [dragOver, setDragOver] = useState(null);
   const isDraggingRef = useRef(false);
-  const total = binder.rows * binder.cols;
-
-  const covered = useMemo(
-    () => computeCoveredCells(total, page.slots, binder.cols, binder.rows),
-    [total, page.slots, binder.cols, binder.rows]
-  );
+  const cells = useMemo(() => pageCells(page.slots, binder.cols, binder.rows), [page.slots, binder.cols, binder.rows]);
 
   const pageValue = useMemo(() => {
     const cards = Object.values(page.slots)
@@ -120,9 +115,7 @@ function PagePanel({
         )}
       </div>
       <div className="pocket-grid" onPointerMove={moveFoil}>
-        {Array.from({ length: total }, (_, index) => {
-          if (covered[index]) return null;
-          const slotInfo = parseSlotInfo(page.slots[String(index)]);
+        {cells.map(({ index, info: slotInfo }) => {
           const card = slotInfo ? libraryById.get(slotInfo.cardId) : null;
           const spanC = slotInfo ? slotInfo.spanC : 1;
           const spanR = slotInfo ? slotInfo.spanR : 1;
@@ -171,11 +164,7 @@ function PagePanel({
                     alt={card.name}
                     draggable="false"
                     decoding="async"
-                    style={{
-                      transform:
-                        `scale(${slotInfo.scale || 1}) translate(${slotInfo.offsetX || 0}%, ${slotInfo.offsetY || 0}%) rotate(${slotInfo.rotate || 0}deg)`,
-                      transformOrigin: "center center",
-                    }}
+                    style={{ transform: slotImageTransform(slotInfo) }}
                   />
                   {pricingActive && isOnlineCard(card) && (
                     <>

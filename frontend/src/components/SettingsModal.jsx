@@ -18,11 +18,11 @@ export default function SettingsModal({
 }) {
   const fileRef = useRef(null);
   return (
-    <div className="liquid-glass-backdrop" onClick={onClose}>
-      <div className="liquid-glass-modal compact settings-modal" role="dialog" aria-modal="true" aria-label={t("settings.title")} onClick={(event) => event.stopPropagation()}>
-        <div className="liquid-glass-header">
+    <div className="glass-backdrop" onClick={onClose}>
+      <div className="glass-modal compact settings-modal" role="dialog" aria-modal="true" aria-label={t("settings.title")} onClick={(event) => event.stopPropagation()}>
+        <div className="glass-header">
           <h2>{t("settings.title")}</h2>
-          <button className="liquid-glass-close-btn" onClick={onClose} aria-label={t("common.close")}>&times;</button>
+          <button className="glass-close-btn" onClick={onClose} aria-label={t("common.close")}>&times;</button>
         </div>
 
         <section className="settings-section">
@@ -45,7 +45,7 @@ export default function SettingsModal({
         </section>
 
         <section className="settings-section">
-          <h3>Backup</h3>
+          <h3>{t("settings.backup")}</h3>
           <p className="settings-hint">{t("settings.backupHint")}</p>
           <div className="settings-buttons">
             <button type="button" className="btn btn-sm" onClick={onExport}><IconDownload /> {t("settings.export")}</button>

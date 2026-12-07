@@ -19,6 +19,8 @@ function initialLanguage() {
 
 let current = initialLanguage();
 if (!LANGUAGES[current]) throw new Error(`Unsupported UI language: ${current}`);
+// Screen readers and hyphenation read the document language.
+document.documentElement.lang = current;
 
 export function getLanguage() {
   return current;
@@ -33,6 +35,7 @@ export function setLanguage(language) {
   if (!LANGUAGES[language]) throw new Error(`Unsupported UI language: ${language}`);
   localStorage.setItem(STORAGE_KEY, language);
   current = language;
+  document.documentElement.lang = language;
   for (const listener of listeners) listener(language);
 }
 

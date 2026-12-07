@@ -6,6 +6,7 @@ const CHORDS = [[45, 57, 60, 64, 67], [41, 53, 57, 60, 64], [36, 48, 55, 59, 64]
 const ARPEGGIO = [1, 3, 2, 4, 3, 2, 4, 3];
 const MELODY = [69, 71, 72, 74, 76, 79, 81, 83, 84];
 const PARTIALS = [[1, 1, "triangle"], [2, 0.32, "sine"], [3, 0.1, "sine"], [4.01, 0.05, "sine"]];
+const FADE_OUT = 0.8; // seconds
 const mtof = (midi) => 440 * 2 ** ((midi - 69) / 12);
 
 /** Next melody note: a small step (at most a fourth) from the last one, never a repeat. */
@@ -15,7 +16,7 @@ export function nextMelodyNote(last, random) {
 }
 
 export function createPiano(createContext = () => new AudioContext(), random = Math.random) {
-  let ctx, master, timer;
+  let ctx, master, timer, sleep;
   let step = 0, next = 0, last = 76;
 
   function strike(midi, at, velocity) {
@@ -74,6 +75,7 @@ export function createPiano(createContext = () => new AudioContext(), random = M
     /** Fades in over two seconds; notes are scheduled a quarter second ahead so timer jitter never shows. */
     start() {
       if (!ctx) build();
+      clearTimeout(sleep);
       ctx.resume();
       master.gain.cancelScheduledValues(ctx.currentTime);
       master.gain.setValueAtTime(0.0001, ctx.currentTime);
@@ -84,12 +86,13 @@ export function createPiano(createContext = () => new AudioContext(), random = M
         while (next < ctx.currentTime + 0.25) { play(next); next += EIGHTH; }
       }, 50);
     },
-    /** Fades out; notes already ringing die away under the fade. */
+    /** Fades out; notes already ringing die away under the fade, then the audio device is released. */
     stop() {
       clearInterval(timer);
       master.gain.cancelScheduledValues(ctx.currentTime);
       master.gain.setValueAtTime(master.gain.value, ctx.currentTime);
-      master.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.8);
+      master.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + FADE_OUT);
+      sleep = setTimeout(() => ctx.suspend(), FADE_OUT * 1000 + 100);
     },
   };
 }

@@ -2,10 +2,13 @@ import { memo, useMemo, useRef, useState } from "react";
 import LibraryCard from "./LibraryCard.jsx";
 import { IconChevL, IconChevR, IconGlobe, IconLibrary, IconSearch, IconUpload } from "./icons.jsx";
 import { formatEuro, sumCardPrices } from "../utils/cards.js";
-import useLiquidGlass from "../hooks/useLiquidGlass.js";
+import useGlass from "../hooks/useGlass.js";
 import { t } from "../i18n/index.js";
 import { filterLibrary } from "../utils/sort.js";
 import { FolderOptions, SortSelect } from "./LibraryControls.jsx";
+
+// The paste shortcut as this platform's keyboard writes it.
+const PASTE_SHORTCUT = navigator.platform.startsWith("Mac") ? "⌘V" : "Ctrl+V";
 
 /**
  * Right-hand library panel. The search query lives here, not in App, so typing
@@ -31,7 +34,7 @@ function LibrarySidebar({
 }) {
   const [query, setQuery] = useState("");
   const fileRef = useRef(null);
-  const glass = useLiquidGlass(18);
+  const glass = useGlass();
   const cards = useMemo(() => filterLibrary(library, { folder, query, sort }), [library, folder, query, sort]);
   const totalValue = useMemo(() => (pricingActive ? sumCardPrices(library) : 0), [library, pricingActive]);
   const filteredValue = useMemo(() => (pricingActive ? sumCardPrices(cards) : 0), [cards, pricingActive]);
@@ -145,7 +148,7 @@ function LibrarySidebar({
               />
               <IconUpload />
               <div className="dropzone-label">{t("library.dropLabel")}</div>
-              <div className="dropzone-sub">{t("library.dropSub")}</div>
+              <div className="dropzone-sub">{t("library.dropSub", { shortcut: PASTE_SHORTCUT })}</div>
             </div>
           </>
         )}

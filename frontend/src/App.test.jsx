@@ -64,9 +64,12 @@ describe("App", () => {
     await screen.findAllByText("Test Binder");
     const body = container.querySelector(".workspace-body");
     expect(body.style.getPropertyValue("--zoom")).toBe("0.4"); // jsdom lays nothing out: the minimum zoom.
-    Object.defineProperty(body, "clientWidth", { configurable: true, value: 1600 });
-    Object.defineProperty(body, "clientHeight", { configurable: true, value: 1000 });
-    act(() => [...ResizeObserver.instances].filter((o) => o.target === body).forEach((o) => o.callback([])));
+    const observers = [...ResizeObserver.instances].filter((o) => o.target === body);
+    // Border box: the scrollbar a manual zoom-in brings must not count as a resize and undo the zoom.
+    expect(observers.map((o) => o.options)).toEqual([{ box: "border-box" }]);
+    Object.defineProperty(body, "offsetWidth", { configurable: true, value: 1600 });
+    Object.defineProperty(body, "offsetHeight", { configurable: true, value: 1000 });
+    act(() => observers.forEach((o) => o.callback([])));
     expect(Number(body.style.getPropertyValue("--zoom"))).toBeGreaterThan(1);
   });
 
@@ -115,6 +118,11 @@ describe("App", () => {
     expect(container.querySelector(".pocket-grid img")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Annulla" }));
     expect(container.querySelector(".pocket-grid img")).toBeTruthy();
+    // Place, remove and undo are saved in order; the undo restores the card on the server too.
+    await vi.waitFor(() => {
+      const puts = fetchMock.mock.calls.filter(([, options]) => options?.method === "PUT").map(([, options]) => JSON.parse(options.body));
+      expect(puts).toEqual([{ slots: { 0: "card-1" } }, { slots: {} }, { slots: { 0: "card-1" } }]);
+    });
   });
 
   it("keeps error toasts until dismissed", async () => {

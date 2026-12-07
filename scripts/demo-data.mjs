@@ -113,7 +113,7 @@ if (fresh) {
   });
 
   const binders = [
-    { name: "Fire & Sun", rows: 3, cols: 3, color: "#cc241d", pocketColor: "#0d0d0f", shelfId: main.id, fill: 14 },
+    { name: "Fire & Sun", rows: 3, cols: 3, color: "#cc241d", pocketColor: "#e8625c", shelfId: main.id, fill: 14 },
     { name: "Ocean Deck", rows: 3, cols: 4, color: "#1e40af", pocketColor: "#1e3a8a", shelfId: main.id, fill: 10 },
     { name: "Forest", rows: 3, cols: 3, color: "#0d6b5e", pocketColor: "#14532d", shelfId: main.id, fill: 6 },
     { name: "Night Owls", rows: 2, cols: 2, color: "#581c87", pocketColor: "#0d0d0f", shelfId: main.id, fill: 4 },

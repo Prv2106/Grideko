@@ -9,25 +9,25 @@ const MAP_SCALE = 0.5; // the map is smooth, so half resolution is enough
 let host = null; // hidden <svg> holding one <filter> per glass panel
 let nextId = 0;
 
-// Liquid glass: an SVG displacement filter sized to the panel bends whatever moves behind it at the rounded rim.
-// The panel's CSS reads the filter from --glass-refract inside its backdrop-filter. Returns a callback ref, so
-// panels that mount later (leaving the shelf) still get their glass.
-export default function useLiquidGlass(radius) {
+// Glass: an SVG displacement filter sized to the panel bends whatever moves behind it at the rounded rim.
+// The panel's CSS reads the filter from --glass-refract inside its backdrop-filter, and its border-radius shapes
+// the rim. Returns a callback ref, so panels that mount later (leaving the shelf) still get their glass.
+export default function useGlass() {
   const detach = useRef(null);
   return useCallback((element) => {
     detach.current?.();
-    detach.current = element ? attachLiquidGlass(element, radius) : null;
-  }, [radius]);
+    detach.current = element ? attachGlass(element) : null;
+  }, []);
 }
 
-export function attachLiquidGlass(element, radius) {
+export function attachGlass(element) {
   if (!host) {
     host = document.createElementNS(SVG_NS, "svg");
     host.setAttribute("aria-hidden", "true");
     host.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
     document.body.append(host);
   }
-  const id = `liquid-glass-${nextId++}`;
+  const id = `glass-${nextId++}`;
   const filter = document.createElementNS(SVG_NS, "filter");
   filter.id = id;
   filter.innerHTML = `<feImage x="0" y="0" preserveAspectRatio="none" result="lens"/>
@@ -42,6 +42,7 @@ export function attachLiquidGlass(element, radius) {
   const paint = () => {
     const { offsetWidth: width, offsetHeight: height } = element;
     if (!width || !height) return; // Not laid out (display: none): nothing to bend.
+    const radius = parseFloat(getComputedStyle(element).borderTopLeftRadius);
     canvas.width = Math.ceil(width * MAP_SCALE);
     canvas.height = Math.ceil(height * MAP_SCALE);
     const context = canvas.getContext("2d");

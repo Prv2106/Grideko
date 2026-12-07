@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useStoredFlag } from "../hooks/useStoredFlag.js";
 
 // Smoke puffs: horizontal offset (px), rise (px), size (px), start delay (s).
 const PUFFS = [
@@ -9,10 +10,11 @@ const PUFFS = [
 /**
  * Launch splash: the logo mark pulses, then dissolves into smoke and reveals the app.
  * An SVG turbulence filter frays the logo while soft puffs rise; it unmounts when its
- * own fade-out ends. Skipped when animations are off.
+ * own fade-out ends. Skipped when animations are off or the system asks for reduced motion.
  */
 export default function Splash() {
-  const [visible, setVisible] = useState(() => localStorage.getItem("grideko.animations") !== "false");
+  const [animations] = useStoredFlag("grideko.animations", true);
+  const [visible, setVisible] = useState(() => animations && !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   if (!visible) return null;
   return (
     <div

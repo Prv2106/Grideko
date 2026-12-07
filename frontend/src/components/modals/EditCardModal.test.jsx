@@ -78,12 +78,12 @@ describe("EditCardModal", () => {
   it("closes on backdrop click only when there are no unsaved edits", () => {
     const saved = { ...editingCard, ...form, imagePath: editingCard.imagePath };
     const clean = setup({ editingCard: saved });
-    fireEvent.click(clean.view.container.querySelector(".liquid-glass-backdrop"));
+    fireEvent.click(clean.view.container.querySelector(".glass-backdrop"));
     expect(clean.onClose).toHaveBeenCalledTimes(1);
     clean.view.unmount();
 
     const dirty = setup({ editingCard: saved, form: { ...form, name: "Raichu" } });
-    fireEvent.click(dirty.view.container.querySelector(".liquid-glass-backdrop"));
+    fireEvent.click(dirty.view.container.querySelector(".glass-backdrop"));
     expect(dirty.onClose).not.toHaveBeenCalled();
   });
 });

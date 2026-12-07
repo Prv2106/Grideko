@@ -32,7 +32,8 @@ export default function Spotlights({ aimAt, live }) {
 
     function frame(now, dt) {
       const box = root.getBoundingClientRect();
-      const rect = aimed?.getBoundingClientRect();
+      // A binder dragged to another shelf leaves its old button detached: aim at nothing until the next pointerover.
+      const rect = aimed?.isConnected && aimed.getBoundingClientRect();
       const scene = {
         width: box.width,
         height: box.height,
@@ -49,7 +50,7 @@ export default function Spotlights({ aimAt, live }) {
         lampRefs.current[i].style.transform = `rotate(${lampAngle(i, spot, box.width)}deg)`;
       });
       if (!live) return;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.clearRect(0, 0, box.width, box.height);
       for (const mote of motes) {
         mote.y -= (mote.v * dt) / 1000;
         if (mote.y < 0) mote.y = 1;
@@ -66,8 +67,12 @@ export default function Spotlights({ aimAt, live }) {
 
     const still = () => frame(0, Infinity);
     const resize = () => {
-      if (live) { canvas.width = root.clientWidth; canvas.height = root.clientHeight; }
-      else still();
+      if (!live) return still();
+      // Backing store at device resolution, drawing in CSS pixels: sharp dust on high-density screens.
+      const scale = window.devicePixelRatio;
+      canvas.width = root.clientWidth * scale;
+      canvas.height = root.clientHeight * scale;
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
     };
     const aim = (event) => {
       aimed = event.target.closest(aimAt);

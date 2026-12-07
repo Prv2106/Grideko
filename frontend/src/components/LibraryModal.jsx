@@ -81,14 +81,14 @@ export default function LibraryModal({
   );
 
   return (
-    <div className="liquid-glass-backdrop" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <div className="liquid-glass-modal library-modal" role="dialog" aria-modal="true" aria-label={pickLabel ?? t("libraryModal.title")}>
-        <div className="liquid-glass-header">
+    <div className="glass-backdrop" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <div className="glass-modal library-modal" role="dialog" aria-modal="true" aria-label={pickLabel ?? t("libraryModal.title")}>
+        <div className="glass-header">
           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
             <IconLibrary />
             <h2>{pickLabel ?? t("libraryModal.title")}</h2>
           </div>
-          <button className="liquid-glass-close-btn" onClick={onClose} title={t("common.close")} aria-label={t("common.close")}>&times;</button>
+          <button className="glass-close-btn" onClick={onClose} title={t("common.close")} aria-label={t("common.close")}>&times;</button>
         </div>
 
         <div className="library-modal-body">

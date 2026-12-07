@@ -5,6 +5,9 @@ import path from "node:path";
 import { DEFAULT_POCKET_COLOR, isOnlineCard } from "./validation.js";
 
 export const DEFAULT_SHELF_NAME = "Raccoglitori";
+// 3.1 offered a dark maroon as the red sleeve; red sleeves are the lighter red of real ones now.
+const MAROON_POCKET_COLOR = "#991b1b";
+const RED_POCKET_COLOR = "#e8625c";
 
 function createDefaultShelf() {
   return { id: randomUUID(), name: DEFAULT_SHELF_NAME, createdAt: new Date().toISOString() };
@@ -42,6 +45,7 @@ export function normalizeState(data) {
     assert(typeof binder?.id === "string", "Binder is missing an id");
     // Binders created before 3.1 have no pocket color.
     binder.pocketColor ??= DEFAULT_POCKET_COLOR;
+    if (binder.pocketColor === MAROON_POCKET_COLOR) binder.pocketColor = RED_POCKET_COLOR;
     binder.shelfId ??= data.shelves[0].id;
     assert(shelfIds.has(binder.shelfId), `Binder ${binder.id} is on an unknown shelf`);
     assert(typeof binder?.name === "string", `Binder ${binder?.id} is missing a name`);

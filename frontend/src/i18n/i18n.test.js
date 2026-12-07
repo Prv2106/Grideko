@@ -25,6 +25,7 @@ describe("i18n", () => {
     expect(getLanguage()).toBe("en");
     expect(locale()).toBe("en-GB");
     expect(localStorage.getItem("grideko.language")).toBe("en");
+    expect(document.documentElement.lang).toBe("en");
     expect(t("page.label", { number: 3 })).toBe("Page 3");
     expect(seen).toEqual(["en"]);
   });

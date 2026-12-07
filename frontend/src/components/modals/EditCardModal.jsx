@@ -30,18 +30,18 @@ export default function EditCardModal({
     form.description !== (editingCard.description || "") ||
     (form.folderId || null) !== (editingCard.folderId || null);
   return (
-  <div className="liquid-glass-backdrop" style={{ zIndex: 1100 }} onClick={() => { if (!isSaving && !isDirty) onClose(); }}>
-    <div className="liquid-glass-modal" role="dialog" aria-modal="true" aria-label={t("cardEdit.title")} style={{ maxWidth: "720px", height: "80vh", maxHeight: "540px" }} onClick={e => e.stopPropagation()}>
+  <div className="glass-backdrop" style={{ zIndex: 1100 }} onClick={() => { if (!isSaving && !isDirty) onClose(); }}>
+    <div className="glass-modal" role="dialog" aria-modal="true" aria-label={t("cardEdit.title")} style={{ maxWidth: "720px", height: "80vh", maxHeight: "540px" }} onClick={e => e.stopPropagation()}>
       {isSaving && (
         <div className="detail-loading-overlay">
-          <div className="liquid-glass-spinner-large"></div>
+          <div className="glass-spinner-large"></div>
           <div style={{ color: "var(--text-1)", fontSize: "14px", fontWeight: "600" }}>{t("common.saving")}</div>
         </div>
       )}
       
-      <div className="liquid-glass-header">
+      <div className="glass-header">
         <h2>{t("cardEdit.title")}</h2>
-        <button className="liquid-glass-close-btn" disabled={isSaving} onClick={onClose}>&times;</button>
+        <button className="glass-close-btn" disabled={isSaving} onClick={onClose}>&times;</button>
       </div>
       
       <div className="card-detail-layout">

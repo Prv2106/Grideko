@@ -1,4 +1,4 @@
-// Displacement map for a liquid-glass panel: a rounded rectangle whose rim bends the backdrop inward, like the
+// Displacement map for a glass panel: a rounded rectangle whose rim bends the backdrop inward, like the
 // convex lip of a glass slab. Red and green carry the x and y displacement (128 = none), for feDisplacementMap.
 export function lensMap(width, height, radius, bezel) {
   if (!(width > 0 && height > 0 && radius >= 0 && bezel > 0)) {

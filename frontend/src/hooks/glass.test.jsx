@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "@testing-library/react";
-import useLiquidGlass from "./useLiquidGlass.js";
+import useGlass from "./useGlass.js";
 import usePointerLight from "./usePointerLight.js";
 
-function Panel({ radius = 18 }) {
-  const glass = useLiquidGlass(radius);
-  return <div ref={glass} className="glass" data-testid="panel" />;
+// jsdom does not expand the border-radius shorthand, so the panel sets the corner the hook reads.
+function Panel() {
+  const glass = useGlass();
+  return <div ref={glass} className="glass" style={{ borderTopLeftRadius: "18px" }} data-testid="panel" />;
 }
 
 function Lit() {
@@ -15,11 +16,11 @@ function Lit() {
 
 afterEach(() => vi.restoreAllMocks());
 
-describe("useLiquidGlass", () => {
+describe("useGlass", () => {
   it("gives the panel its own refraction filter and removes it with the panel", () => {
     const { getByTestId, unmount } = render(<Panel />);
     const value = getByTestId("panel").style.getPropertyValue("--glass-refract");
-    const id = value.match(/^url\(#(liquid-glass-\d+)\)$/)[1];
+    const id = value.match(/^url\(#(glass-\d+)\)$/)[1];
     const filter = document.getElementById(id);
     expect(filter.querySelector("feDisplacementMap").getAttribute("in")).toBe("SourceGraphic");
     unmount();

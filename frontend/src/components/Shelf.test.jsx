@@ -4,16 +4,20 @@ import Shelf from "./Shelf.jsx";
 
 const shelves = [{ id: "s1", name: "Pokémon" }, { id: "s2", name: "Yu-Gi-Oh!" }];
 const binders = [
-  { id: "a", name: "Principale", color: "#cc241d", cols: 3, rows: 3, shelfId: "s1", pages: [{ id: "p", slots: {} }] },
-  { id: "b", name: "Scambi", color: "#1e40af", cols: 4, rows: 4, shelfId: "s2", pages: [] },
+  {
+    id: "a", name: "Principale", color: "#cc241d", pocketColor: "#e8625c", cols: 3, rows: 3, shelfId: "s1",
+    pages: [{ id: "p1", slots: { 0: "c1", 4: { cardId: "c2", spanC: 2, spanR: 1, scale: 1.2 } } }, { id: "p2", slots: { 0: "c3" } }],
+  },
+  { id: "b", name: "Scambi", color: "#1e40af", pocketColor: "#0d0d0f", cols: 4, rows: 4, shelfId: "s2", pages: [{ id: "p3", slots: {} }] },
 ];
+const libraryById = new Map(["c1", "c2", "c3"].map((id) => [id, { id, name: id, imagePath: `/media/${id}.png` }]));
 
 function setup(props) {
   const handlers = {
     onOpen: vi.fn(), onCreate: vi.fn(), onPrepare: vi.fn(), onAddShelf: vi.fn(), onRenameShelf: vi.fn(),
     onDeleteShelf: vi.fn(), onMoveBinder: vi.fn(), onOpenLibrary: vi.fn(), onOpenSettings: vi.fn(), onAbout: vi.fn(), onToggleMusic: vi.fn(),
   };
-  render(<Shelf shelves={shelves} binders={binders} animate={false} music={false} {...handlers} {...props} />);
+  render(<Shelf shelves={shelves} binders={binders} libraryById={libraryById} animate={false} music={false} {...handlers} {...props} />);
   return handlers;
 }
 
@@ -24,7 +28,7 @@ function dataTransfer() {
 }
 
 // jsdom has no 2D canvas: a context whose drawing calls do nothing.
-const fakeContext = () => ({ clearRect() {}, beginPath() {}, arc() {}, fill() {} });
+const fakeContext = () => ({ setTransform() {}, clearRect() {}, beginPath() {}, arc() {}, fill() {} });
 
 describe("Shelf", () => {
   beforeEach(() => { HTMLCanvasElement.prototype.getContext = fakeContext; });
@@ -100,7 +104,7 @@ describe("Shelf", () => {
     expect(handlers.onPrepare).not.toHaveBeenCalled();
   });
 
-  it("plays the opening animation, then opens the binder", async () => {
+  it("plays the opening animation onto the real first page, then opens the binder", async () => {
     const animate = vi.fn(() => ({ finished: Promise.resolve() }));
     Element.prototype.animate = animate;
     try {
@@ -108,6 +112,15 @@ describe("Shelf", () => {
       fireEvent.click(screen.getByTitle('Apri "Principale"'));
       expect(handlers.onPrepare).toHaveBeenCalledWith(binders[0]);
       expect(handlers.onOpen).not.toHaveBeenCalled();
+      // Page 1 only: nine cells minus the one under the wide card, two of them filled with their thumbnails.
+      const page = document.querySelector(".shelf-opening-page");
+      expect(document.querySelector(".shelf-opening").style.getPropertyValue("--pocket-color")).toBe("#e8625c");
+      expect(page.querySelectorAll(".pocket")).toHaveLength(8);
+      expect(page.querySelectorAll(".pocket.empty")).toHaveLength(6);
+      const images = [...page.querySelectorAll(".pocket img")];
+      expect(images.map((image) => image.getAttribute("src"))).toEqual(["/thumbs/c1.png", "/thumbs/c2.png"]);
+      expect(images[1].style.transform).toContain("scale(1.2)");
+      expect(images[1].parentElement.style.gridColumn).toBe("span 2");
       await vi.waitFor(() => expect(handlers.onOpen).toHaveBeenCalledWith("a"));
       // Room fade, flight to the middle, cover swing.
       expect(animate).toHaveBeenCalledTimes(3);

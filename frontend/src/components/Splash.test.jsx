@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render } from "@testing-library/react";
 import Splash from "./Splash.jsx";
 
@@ -22,5 +22,16 @@ describe("Splash", () => {
     localStorage.setItem("grideko.animations", "false");
     const { container } = render(<Splash />);
     expect(container.querySelector(".splash")).toBeNull();
+  });
+
+  it("is skipped when the system asks for reduced motion", () => {
+    const matchMedia = window.matchMedia;
+    window.matchMedia = vi.fn((query) => ({ ...matchMedia(query), matches: query === "(prefers-reduced-motion: reduce)" }));
+    try {
+      const { container } = render(<Splash />);
+      expect(container.querySelector(".splash")).toBeNull();
+    } finally {
+      window.matchMedia = matchMedia;
+    }
   });
 });

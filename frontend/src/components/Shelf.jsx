@@ -4,17 +4,35 @@ import ActionMenu from "./ActionMenu.jsx";
 import Spotlights from "./Spotlights.jsx";
 import { useEvent } from "../hooks/useEvent.js";
 import { t } from "../i18n/index.js";
+import { thumbUrl } from "../utils/cards.js";
+import { pageCells, slotImageTransform } from "../utils/slots.js";
 
 const BINDERS_PER_LEDGE = 4;
 const BINDER_MIME = "application/x-grideko-binder";
 const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
 
+/** Static copy of a binder page (same pockets, cards and crops as the binder view) for the opening animation. */
+function PagePreview({ page, cols, rows, libraryById }) {
+  return (
+    <div className="pocket-grid">
+      {pageCells(page.slots, cols, rows).map(({ index, info }) => {
+        const card = info && libraryById.get(info.cardId);
+        return (
+          <div key={index} className={"pocket" + (card ? "" : " empty")} style={{ gridColumn: `span ${info?.spanC ?? 1}`, gridRow: `span ${info?.spanR ?? 1}` }}>
+            {card && <img src={thumbUrl(card)} alt="" style={{ transform: slotImageTransform(info) }} />}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 /**
  * The binder taken off its ledge: it flies to the middle of the room turning to face you, then the cover
- * swings open to the left, so the two halves sit where the binder view shows its first spread.
+ * swings open to the left onto its first page, so the two halves sit where the binder view shows its first spread.
  * Only transform and opacity animate, so the compositor does the work and layout never runs.
  */
-function OpeningBinder({ binder, from, onDone }) {
+function OpeningBinder({ binder, libraryById, from, onDone }) {
   const rootRef = useRef(null);
   const dimRef = useRef(null);
   const coverRef = useRef(null);
@@ -46,10 +64,16 @@ function OpeningBinder({ binder, from, onDone }) {
   }, [from, done]);
 
   return (
-    <div className="shelf-opening-backdrop">
+    <div className="shelf-opening-backdrop" aria-hidden="true">
       <div ref={dimRef} className="shelf-opening-dim" />
-      <div ref={rootRef} className="shelf-opening" style={{ "--binder-color": binder.color, "--cols": binder.cols, "--rows": binder.rows }}>
-        <div className="shelf-opening-page" />
+      <div
+        ref={rootRef}
+        className="shelf-opening"
+        style={{ "--binder-color": binder.color, "--pocket-color": binder.pocketColor, "--cols": binder.cols, "--rows": binder.rows }}
+      >
+        <div className="shelf-opening-page">
+          <PagePreview page={binder.pages[0]} cols={binder.cols} rows={binder.rows} libraryById={libraryById} />
+        </div>
         <div ref={coverRef} className="shelf-opening-cover">
           <span className="shelf-binder-plate">{binder.name}</span>
           <div className="shelf-opening-inside" />
@@ -130,7 +154,7 @@ function ShelfSection({ shelf, binders, canDelete, openingId, onBinderClick, onC
  * shelf per group. A click takes a binder down and opens it; binders can be dragged to another shelf.
  */
 export default function Shelf({
-  shelves, binders, animate, music, onToggleMusic, onOpen, onCreate, onPrepare,
+  shelves, binders, libraryById, animate, music, onToggleMusic, onOpen, onCreate, onPrepare,
   onAddShelf, onRenameShelf, onDeleteShelf, onMoveBinder, onOpenLibrary, onOpenSettings, onAbout,
 }) {
   const [opening, setOpening] = useState(null);
@@ -180,7 +204,9 @@ export default function Shelf({
           />
         ))}
       </div>
-      {opening && <OpeningBinder binder={opening.binder} from={opening.from} onDone={() => onOpen(opening.binder.id)} />}
+      {opening && (
+        <OpeningBinder binder={opening.binder} libraryById={libraryById} from={opening.from} onDone={() => onOpen(opening.binder.id)} />
+      )}
     </div>
   );
 }

@@ -16,7 +16,7 @@ afterEach(() => localStorage.clear());
 globalThis.ResizeObserver = class ResizeObserver {
   static instances = new Set();
   constructor(callback) { this.callback = callback; }
-  observe(target) { this.target = target; ResizeObserver.instances.add(this); }
+  observe(target, options) { this.target = target; this.options = options; ResizeObserver.instances.add(this); }
   disconnect() { ResizeObserver.instances.delete(this); }
 };
 // Component tests assert the Italian UI; i18n tests switch language explicitly.

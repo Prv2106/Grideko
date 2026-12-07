@@ -3,7 +3,9 @@ import {
   cardIdFromSlot,
   clampSlotSpan,
   computeCoveredCells,
+  pageCells,
   parseSlotInfo,
+  slotImageTransform,
   swapSlots,
 } from "./slots.js";
 
@@ -62,6 +64,24 @@ describe("computeCoveredCells", () => {
   it("supports ordinary 1x1 slots", () => {
     const covered = computeCoveredCells(4, { 0: "a", 1: "b" }, 2, 2);
     expect(covered).toEqual([false, false, false, false]);
+  });
+});
+
+describe("pageCells", () => {
+  it("lists visible cells with both slot shapes and skips cells under a span", () => {
+    const cells = pageCells({ 0: { cardId: "a", spanC: 2, spanR: 1 }, 3: "b" }, 2, 2);
+    expect(cells.map((cell) => cell.index)).toEqual([0, 2, 3]);
+    expect(cells[0].info).toMatchObject({ cardId: "a", spanC: 2 });
+    expect(cells[1].info).toBeNull();
+    expect(cells[2].info).toMatchObject({ cardId: "b", spanC: 1 });
+  });
+});
+
+describe("slotImageTransform", () => {
+  it("applies the crop layout and leaves a plain slot untouched", () => {
+    expect(slotImageTransform(parseSlotInfo({ cardId: "a", scale: 1.5, offsetX: -10, offsetY: 5, rotate: 90 })))
+      .toBe("scale(1.5) translate(-10%, 5%) rotate(90deg)");
+    expect(slotImageTransform(parseSlotInfo("a"))).toBe("scale(1) translate(0%, 0%) rotate(0deg)");
   });
 });
 

@@ -2,57 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api/client.js";
 import { cardPrice, isOnlineCard, isValidHttpUrl, priceLabel, thumbUrl } from "../utils/cards.js";
 import { t } from "../i18n/index.js";
-import VisualCropper from "./VisualCropper.jsx";
+import { parseSlotInfo, slotImageTransform } from "../utils/slots.js";
 
 export default function PocketModal({ pocket, binder, libraryById, onClose, onUpdateSlots, onUploadFile, onCardUpdated, onError }) {
   const fileInputRef = useRef(null);
-  // Slider edits are saved shortly after the last change (mouse, touch or keyboard);
-  // a pending save is flushed when the dialog closes.
-  const pendingCropSave = useRef(null);
-  const cropSaveTimer = useRef(0);
-  useEffect(() => () => {
-    clearTimeout(cropSaveTimer.current);
-    pendingCropSave.current?.();
-  }, []);
   const page = binder.pages.find((p) => p.id === pocket.pageId);
-  const slotVal = page ? page.slots[String(pocket.slotIdx)] : null;
-
-  // Resolve current slot info
-  let currentCardId = null;
-  let spanC = 1;
-  let spanR = 1;
-  let scale = 1;
-  let offsetX = 0;
-  let offsetY = 0;
-  let rotate = 0;
-  if (slotVal) {
-    if (typeof slotVal === "string") {
-      currentCardId = slotVal;
-    } else {
-      currentCardId = slotVal.cardId || null;
-      spanC = slotVal.spanC || 1;
-      spanR = slotVal.spanR || 1;
-      scale = parseFloat(slotVal.scale) || 1;
-      offsetX = parseFloat(slotVal.offsetX) || 0;
-      offsetY = parseFloat(slotVal.offsetY) || 0;
-      rotate = parseFloat(slotVal.rotate) || 0;
-    }
-  }
-
-  const [localScale, setLocalScale] = useState(scale);
-  const [localOffsetX, setLocalOffsetX] = useState(offsetX);
-  const [localOffsetY, setLocalOffsetY] = useState(offsetY);
-  const [localRotate, setLocalRotate] = useState(rotate);
-
-  useEffect(() => {
-    setLocalScale(scale);
-    setLocalOffsetX(offsetX);
-    setLocalOffsetY(offsetY);
-    setLocalRotate(rotate);
-  }, [scale, offsetX, offsetY, rotate]);
+  const slotInfo = page ? parseSlotInfo(page.slots[String(pocket.slotIdx)]) : null;
+  const currentCardId = slotInfo?.cardId ?? null;
+  const spanC = slotInfo?.spanC ?? 1;
+  const spanR = slotInfo?.spanR ?? 1;
 
   const currentCard = currentCardId ? libraryById.get(currentCardId) : null;
-  const [showCropper, setShowCropper] = useState(false);
 
   const [localCardUrl, setLocalCardUrl] = useState(currentCard?.cardUrl || "");
   const [localPrice, setLocalPrice] = useState(currentCard?.lowPrice !== null && currentCard?.lowPrice !== undefined ? String(currentCard.lowPrice) : "");
@@ -113,76 +73,6 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
   const maxC = binder.cols - col;
   const maxR = binder.rows - row;
 
-  function saveCrop(newScale, newX, newY, newRotate) {
-    // Updater form: reads the latest slots even when called after the dialog closed.
-    onUpdateSlots(pocket.pageId, (slots) => {
-      const currentValue = slots[String(pocket.slotIdx)];
-      const cardId = typeof currentValue === "object" ? currentValue?.cardId : currentValue;
-      if (!cardId) return null;
-      return {
-        ...slots,
-        [pocket.slotIdx]: {
-          ...(typeof currentValue === "object" ? currentValue : {}),
-          cardId,
-          spanC,
-          spanR,
-          scale: newScale,
-          offsetX: newX,
-          offsetY: newY,
-          rotate: newRotate,
-        },
-      };
-    });
-  }
-
-  const handleSliderChange = (type, val) => {
-    const next = { scale: localScale, offsetX: localOffsetX, offsetY: localOffsetY, rotate: localRotate, [type]: val };
-    setLocalScale(next.scale);
-    setLocalOffsetX(next.offsetX);
-    setLocalOffsetY(next.offsetY);
-    setLocalRotate(next.rotate);
-    clearTimeout(cropSaveTimer.current);
-    pendingCropSave.current = () => {
-      pendingCropSave.current = null;
-      saveCrop(next.scale, next.offsetX, next.offsetY, next.rotate);
-    };
-    cropSaveTimer.current = setTimeout(() => pendingCropSave.current?.(), 250);
-  };
-
-  function handleResetCrop() {
-    clearTimeout(cropSaveTimer.current);
-    pendingCropSave.current = null;
-    setLocalScale(1);
-    setLocalOffsetX(0);
-    setLocalOffsetY(0);
-    setLocalRotate(0);
-    saveCrop(1, 0, 0, 0);
-  }
-
-  async function handleVisualCropSave(croppedFile) {
-    if (!currentCard) return;
-    setShowCropper(false);
-    try {
-      const updatedCard = await api.updateCardImage(currentCard.id, croppedFile);
-      onCardUpdated(updatedCard);
-      const newSlots = { ...page.slots };
-      const currentValue = newSlots[String(pocket.slotIdx)];
-      newSlots[String(pocket.slotIdx)] = {
-        ...(typeof currentValue === "object" ? currentValue : {}),
-        cardId: updatedCard.id,
-        spanC: typeof currentValue === "object" ? (currentValue.spanC || 1) : 1,
-        spanR: typeof currentValue === "object" ? (currentValue.spanR || 1) : 1,
-        scale: 1,
-        offsetX: 0,
-        offsetY: 0,
-        rotate: 0,
-      };
-      await onUpdateSlots(pocket.pageId, newSlots);
-      onClose();
-    } catch (error) {
-      onError?.(t("pocket.replaceFailed", { message: error.message }));
-    }
-  }
 
 
   async function handleSetSpan(sC, sR) {
@@ -244,16 +134,15 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
   const isDirty = Boolean(currentCard) && (localCardUrl !== (currentCard.cardUrl || "") || localPrice !== savedPrice);
 
   return (
-    <div className="liquid-glass-backdrop" onClick={() => { if (!isDirty) onClose(); }}>
-      <div className="liquid-glass-modal" role="dialog" aria-modal="true" aria-label={t("pocket.manage")} style={{ maxWidth: "640px", height: "auto", maxHeight: "90vh" }} onClick={(e) => e.stopPropagation()}>
-        <div className="liquid-glass-header">
+    <div className="glass-backdrop" onClick={() => { if (!isDirty) onClose(); }}>
+      <div className="glass-modal" role="dialog" aria-modal="true" aria-label={t("pocket.manage")} style={{ maxWidth: "640px", height: "auto", maxHeight: "90vh" }} onClick={(e) => e.stopPropagation()}>
+        <div className="glass-header">
           <h2>{t("pocket.title", { page: pocket.pageNum, row: row + 1, col: col + 1 })}</h2>
-          <button className="liquid-glass-close-btn" onClick={onClose} title={t("common.close")} aria-label={t("common.close")}>&times;</button>
+          <button className="glass-close-btn" onClick={onClose} title={t("common.close")} aria-label={t("common.close")}>&times;</button>
         </div>
         
-        <div className="liquid-pocket-body" style={{ display: "block", overflow: "hidden" }}>
-          {/* Scrollable Controls Container */}
-          <div className="liquid-pocket-left" style={{ paddingRight: "4px", overflowY: "auto", maxHeight: "calc(90vh - 140px)" }}>
+        <div className="pocket-modal-body">
+          <div className="pocket-modal-scroll">
             <div className="pocket-adjustments-layout">
               
               {/* Left Side: Large Card Preview */}
@@ -269,10 +158,7 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
                     <img 
                       src={thumbUrl(currentCard)} 
                       decoding="async"
-                      style={{ 
-                        transform: `scale(${localScale}) translate(${localOffsetX}%, ${localOffsetY}%) rotate(${localRotate}deg)`,
-                        transition: "none"
-                      }} 
+                      style={{ transform: slotImageTransform(slotInfo) }}
                       alt={currentCard.name} 
                     />
                   ) : (
@@ -305,7 +191,7 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
                 </div>
               </div>
 
-              {/* Right Side: Options & Sliders */}
+              {/* Right side: format, link and price */}
               <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
                 {currentCard ? (
                   <>
@@ -351,94 +237,6 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
                         >
                           {t("pocket.span2x2")}
                         </button>
-                      </div>
-                    </div>
-
-                    {/* Sliders */}
-                    <div style={{ background: "var(--bg-raised)", padding: "var(--space-3)", borderRadius: "var(--radius-m)", border: "1px solid var(--line)" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px", gap: "8px" }}>
-                        <button 
-                          type="button" 
-                          className="btn btn-sm" 
-                          style={{ fontSize: "11px", padding: "5px 10px", flex: 1, justifyContent: "center" }}
-                          onClick={() => setShowCropper(true)}
-                        >
-                          {t("pocket.visualCrop")}
-                        </button>
-                        <button 
-                          type="button" 
-                          className="btn btn-sm" 
-                          style={{ padding: "5px 10px", fontSize: "11px" }}
-                          onClick={handleResetCrop}
-                        >
-                          {t("pocket.resetCrop")}
-                        </button>
-                      </div>
-                      
-                      <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                        <div>
-                          <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "var(--text-2)", marginBottom: "3px" }}>
-                            <span>{t("pocket.zoom", { value: Math.round(localScale * 100) })}</span>
-                          </div>
-                          <input 
-                            type="range"
-                            aria-label={t("pocket.zoom", { value: Math.round(localScale * 100) })} 
-                            min="1" 
-                            max="3" 
-                            step="0.05" 
-                            value={localScale} 
-                            onChange={(e) => handleSliderChange("scale", parseFloat(e.target.value))}
-                            style={{ width: "100%", accentColor: "var(--accent)" }} 
-                          />
-                        </div>
-
-                        <div>
-                          <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "var(--text-2)", marginBottom: "3px" }}>
-                            <span>{t("pocket.moveX", { value: Math.round(localOffsetX) })}</span>
-                          </div>
-                          <input 
-                            type="range"
-                            aria-label={t("pocket.moveX", { value: Math.round(localOffsetX) })} 
-                            min="-100" 
-                            max="100" 
-                            step="1" 
-                            value={localOffsetX} 
-                            onChange={(e) => handleSliderChange("offsetX", parseFloat(e.target.value))}
-                            style={{ width: "100%", accentColor: "var(--accent)" }} 
-                          />
-                        </div>
-
-                        <div>
-                          <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "var(--text-2)", marginBottom: "3px" }}>
-                            <span>{t("pocket.moveY", { value: Math.round(localOffsetY) })}</span>
-                          </div>
-                          <input 
-                            type="range"
-                            aria-label={t("pocket.moveY", { value: Math.round(localOffsetY) })} 
-                            min="-100" 
-                            max="100" 
-                            step="1" 
-                            value={localOffsetY} 
-                            onChange={(e) => handleSliderChange("offsetY", parseFloat(e.target.value))}
-                            style={{ width: "100%", accentColor: "var(--accent)" }} 
-                          />
-                        </div>
-
-                        <div>
-                          <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "var(--text-2)", marginBottom: "3px" }}>
-                            <span>{t("pocket.rotation", { value: Math.round(localRotate) })}</span>
-                          </div>
-                          <input 
-                            type="range"
-                            aria-label={t("pocket.rotation", { value: Math.round(localRotate) })} 
-                            min="-180" 
-                            max="180" 
-                            step="1" 
-                            value={localRotate} 
-                            onChange={(e) => handleSliderChange("rotate", parseFloat(e.target.value))}
-                            style={{ width: "100%", accentColor: "var(--accent)" }} 
-                          />
-                        </div>
                       </div>
                     </div>
 
@@ -495,7 +293,7 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
                               style={{ padding: "6px 12px", fontSize: "11px", display: "flex", alignItems: "center", justifyContent: "center", minWidth: "100px" }}
                               disabled={isSavingLink}
                             >
-                              {isSavingLink ? t("crop.saving") : t("pocket.saveData")}
+                              {isSavingLink ? t("pocket.saving") : t("pocket.saveData")}
                             </button>
                           </div>
                           <div style={{ fontSize: "11px", color: "var(--text-3)", marginTop: "4px" }}>
@@ -528,18 +326,11 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
           </div>
         </div>
 
-        <div className="liquid-glass-pocket-footer" style={{ display: "flex", justifyContent: "flex-end", marginTop: "12px" }}>
+        <div className="glass-pocket-footer" style={{ display: "flex", justifyContent: "flex-end", marginTop: "12px" }}>
           <button type="button" className="btn btn-primary" onClick={onClose} style={{ padding: "8px 24px", fontSize: "12px" }}>{t("common.close")}</button>
         </div>
       </div>
 
-      {showCropper && currentCard && (
-        <VisualCropper
-          imagePath={currentCard.imagePath}
-          onClose={() => setShowCropper(false)}
-          onSave={handleVisualCropSave}
-        />
-      )}
     </div>
   );
 }

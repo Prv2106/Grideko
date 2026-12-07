@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import PocketModal from "./PocketModal.jsx";
 
 const binder = {
@@ -49,39 +49,16 @@ describe("PocketModal", () => {
     expect(screen.getByDisplayValue("https://example.com/pikachu")).toBeTruthy();
   });
 
-  it("names every layout slider for screen readers", () => {
-    setup({ 0: card.id });
-    for (const name of [/^Zoom/, /^Orizzontale/, /^Verticale/, /^Rotazione/]) {
-      expect(screen.getByRole("slider", { name })).toBeTruthy();
-    }
+  it("offers no crop controls, and still shows a crop saved earlier", () => {
+    setup({ 0: { cardId: card.id, scale: 1.5, offsetX: 10 } });
+    expect(screen.queryByRole("slider")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Ritaglia/ })).toBeNull();
+    expect(screen.getByAltText("Pikachu").style.transform).toContain("scale(1.5)");
   });
 
   it("has no link or price fields for a local photo", () => {
     setup({ 0: card.id }, { id: card.id, name: "Foto", imagePath: card.imagePath });
     expect(screen.queryByText("Link carta")).toBeNull();
     expect(screen.queryByText(/Prezzo/)).toBeNull();
-  });
-
-  it("saves slider changes made without a mouse release (keyboard)", () => {
-    vi.useFakeTimers();
-    try {
-      const props = setup({ 0: card.id });
-      fireEvent.change(screen.getAllByRole("slider")[0], { target: { value: "2" } });
-      expect(props.onUpdateSlots).not.toHaveBeenCalled();
-      act(() => vi.advanceTimersByTime(300));
-      expect(props.onUpdateSlots).toHaveBeenCalledTimes(1);
-      const [pageId, updater] = props.onUpdateSlots.mock.calls[0];
-      expect(pageId).toBe("page-1");
-      expect(updater({ 0: card.id })[0]).toMatchObject({ cardId: card.id, scale: 2 });
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("flushes a pending slider save when the dialog closes", () => {
-    const props = setup({ 0: card.id });
-    fireEvent.change(screen.getAllByRole("slider")[1], { target: { value: "10" } });
-    props.view.unmount();
-    expect(props.onUpdateSlots).toHaveBeenCalledTimes(1);
   });
 });

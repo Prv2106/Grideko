@@ -29,7 +29,7 @@ describe("CreateModal", () => {
     await user.click(screen.getByRole("button", { name: /Rosso$/ }));
     await user.click(screen.getByRole("button", { name: "Crea" }));
 
-    expect(onCreate).toHaveBeenCalledWith("Custom", 2, 5, "#581c87", "#991b1b");
+    expect(onCreate).toHaveBeenCalledWith("Custom", 2, 5, "#581c87", "#e8625c");
   });
 
   it("does not submit an empty name", async () => {

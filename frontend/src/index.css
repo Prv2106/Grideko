@@ -5,8 +5,7 @@
 .page-panel,
 .shelf {
   color-scheme: dark;
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
-  --font-engraved: Georgia, "Times New Roman", serif;
+  --font: system-ui, "Segoe UI Variable", "Segoe UI", sans-serif;
 
   --text-title: 600 20px/26px var(--font);
   --text-heading: 600 15px/20px var(--font);
@@ -51,12 +50,11 @@
   /* Spring, light bounce (stiffness ~300, damping ~24), settles in ~320ms. */
   --spring: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%, 1.017 19.4%, 1.067, 1.099 24.3%, 1.108 26%, 1.104, 1.091 30.6%, 1.041 35.4%, 1.008 39.5%, 0.993 43.3%, 0.99 47.4%, 0.998 55.7%, 1.002 64.2%, 1);
   --transition: var(--dur-fast) var(--ease-out);
-  --focus-ring: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--accent);
 
-  /* Liquid glass */
+  /* Glass */
   --radius-glass: 18px;
-  --glass-tint: rgba(28, 22, 16, 0.6);
-  --glass-tint-strong: rgba(30, 24, 18, 0.78);
+  --glass-tint: rgba(28, 22, 16, 0.34);
+  --glass-tint-strong: rgba(30, 24, 18, 0.6);
   --glass-edge: rgba(255, 244, 228, 0.34);
   --glass-edge-soft: rgba(255, 244, 228, 0.09);
   --glass-light: rgba(255, 246, 232, 0.85);
@@ -64,13 +62,13 @@
   --glass-shadow: 0 12px 36px rgba(0, 0, 0, 0.38);
   --ambient-veil: rgba(12, 9, 6, 0.66);
   --ambient-wash: rgba(12, 9, 6, 0.3);
-  --glass-raised: rgba(255, 244, 228, 0.07);
-  --glass-hover: rgba(255, 244, 228, 0.12);
+  --glass-raised: rgba(255, 244, 228, 0.04);
+  --glass-hover: rgba(255, 244, 228, 0.09);
 }
 body.light {
   color-scheme: light;
-  --glass-tint: rgba(255, 252, 247, 0.7);
-  --glass-tint-strong: rgba(253, 251, 247, 0.84);
+  --glass-tint: rgba(255, 252, 247, 0.42);
+  --glass-tint-strong: rgba(253, 251, 247, 0.66);
   --glass-edge: rgba(255, 255, 255, 0.95);
   --glass-edge-soft: rgba(70, 48, 24, 0.1);
   --glass-light: rgba(255, 255, 255, 1);
@@ -78,7 +76,7 @@ body.light {
   --glass-shadow: 0 12px 36px rgba(60, 40, 20, 0.16);
   --ambient-veil: rgba(246, 241, 233, 0.6);
   --ambient-wash: rgba(246, 241, 233, 0.32);
-  --glass-raised: rgba(255, 255, 255, 0.5);
+  --glass-raised: rgba(255, 255, 255, 0.24);
   --glass-hover: rgba(70, 48, 24, 0.07);
   --bg-app: #f3efe8;
   --bg-surface: #fbf9f5;
@@ -686,35 +684,6 @@ input, select { font-family: inherit; }
   border-color: var(--accent);
   outline: none;
 }
-.library-pricing-toggle {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-}
-.library-pricing-label {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--text-3);
-}
-.library-pricing-btn {
-  padding: 4px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--line);
-  background: var(--bg-raised);
-  color: var(--text-2);
-  font: var(--text-label);
-  cursor: pointer;
-  transition: all var(--transition);
-}
-.library-pricing-btn:hover {
-  background: var(--bg-hover);
-}
-.library-pricing-btn.active {
-  background: linear-gradient(135deg, rgba(34, 197, 94, 0.25), rgba(16, 185, 129, 0.2));
-  border-color: rgba(34, 197, 94, 0.4);
-  color: #22c55e;
-}
 
 /* Value summary */
 .library-value-summary {
@@ -1008,11 +977,11 @@ input[role="switch"]:checked::after { transform: translateX(12px); }
      smaller than its pocket, like a real binder. */
   background:
     linear-gradient(155deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0) 40%),
-    radial-gradient(ellipse at center, var(--pocket-color) 0%, color-mix(in srgb, var(--pocket-color) 55%, #000) 100%);
+    radial-gradient(ellipse at center, var(--pocket-color) 0%, color-mix(in srgb, var(--pocket-color) 90%, #000) 100%);
   padding: 5%;
   border-radius: var(--radius-s);
   border: 1.5px solid rgba(255,255,255,0.04);
-  box-shadow: inset 0 2px 8px rgba(0,0,0,0.9);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1032,7 +1001,7 @@ input[role="switch"]:checked::after { transform: translateX(12px); }
 .pocket:not(.empty):hover {
   z-index: 3;
   transform: perspective(700px) rotateX(calc((0.5 - var(--my)) * 9deg)) rotateY(calc((var(--mx) - 0.5) * 11deg)) scale(1.03);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45), inset 0 2px 8px rgba(0, 0, 0, 0.9);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45), inset 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 .pocket:not(.empty)::after {
   content: "";
@@ -1054,7 +1023,7 @@ input[role="switch"]:checked::after { transform: translateX(12px); }
 
 .pocket.drag-over {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent), inset 0 2px 8px rgba(0,0,0,0.9);
+  box-shadow: 0 0 0 2px var(--accent), inset 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 
 /* Empty pocket hover - shows upload hint */
@@ -1120,55 +1089,6 @@ input[role="switch"]:checked::after { transform: translateX(12px); }
 }
 .pocket-remove-btn:hover { background: #b3261e; border-color: transparent; color: #fff; }
 .pocket-remove-btn:active { transform: scale(0.94); }
-
-/* ===== Zoom Control ===== */
-
-/* ===== Pocket Selection Modal ===== */
-.pocket-modal-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
-  max-height: 240px;
-  overflow-y: auto;
-  padding: 6px;
-  margin-top: 14px;
-  border-top: 1px solid var(--line);
-  padding-top: 14px;
-}
-.pocket-modal-card {
-  position: relative;
-  aspect-ratio: 2.5/3.5;
-  border-radius: var(--radius-s);
-  overflow: hidden;
-  background: var(--bg-app);
-  border: 1.5px solid var(--line);
-  cursor: pointer;
-  transition: all var(--transition);
-}
-.pocket-modal-card:hover {
-  border-color: var(--accent);
-  transform: translateY(-2px);
-}
-.pocket-modal-card.selected {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent);
-}
-.pocket-modal-card img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.pocket-modal-card-name {
-  position: absolute;
-  bottom: 0; left: 0; right: 0;
-  background: var(--bg-surface);
-  color: #fff;
-  font-size: 11px;
-  padding: 2px 4px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  overflow: hidden;
-}
 
 /* ===== Page Nav ===== */
 .page-nav {
@@ -1246,9 +1166,7 @@ input[role="switch"]:checked::after { transform: translateX(12px); }
 .empty-title { font: var(--text-heading); color: var(--text-1); margin-bottom: var(--space-2); }
 .empty-desc { font: var(--text-body); }
 
-/* ===== Placeholder page (right side when odd pages) is styled above with page-panel ===== */
-
-/* ===== Sidebar Footer & Theme Toggle ===== */
+/* ===== Sidebar footer ===== */
 .sidebar-footer {
   padding: 16px;
   border-top: 1px solid var(--line);
@@ -1257,24 +1175,6 @@ input[role="switch"]:checked::after { transform: translateX(12px); }
   align-items: center;
   flex-shrink: 0;
   transition: background var(--transition), border-color var(--transition);
-}
-
-.theme-toggle-btn {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-s);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--line);
-  background: var(--bg-raised);
-  color: var(--text-2);
-  transition: all var(--transition);
-}
-.theme-toggle-btn:hover {
-  background: var(--bg-hover);
-  color: var(--text-1);
-  border-color: var(--line-strong);
 }
 
 /* ===== Recently Deleted Section ===== */
@@ -1355,12 +1255,6 @@ input[role="switch"]:checked::after { transform: translateX(12px); }
   border: 1px solid var(--line);
   margin-right: 12px;
   transition: background var(--transition), border-color var(--transition);
-}
-.color-presets-label {
-  font-size: 11px;
-  color: var(--text-2);
-  font-weight: 500;
-  margin-right: 2px;
 }
 .color-dot {
   width: 14px;
@@ -1694,109 +1588,7 @@ body.light .pocket-price-badge {
   color: var(--accent-text);
 }
 
-/* ===== Library Tabs ===== */
-
-/* ===== Search Online Tab UI ===== */
-
-/* ===== Online Results Grid ===== */
-.online-results-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
-  max-height: calc(100vh - 280px);
-  overflow-y: auto;
-  padding-right: 4px;
-}
-.online-results-grid::-webkit-scrollbar {
-  width: 4px;
-}
-.online-results-grid::-webkit-scrollbar-track {
-  background: transparent;
-}
-.online-results-grid::-webkit-scrollbar-thumb {
-  background: var(--bg-hover);
-  border-radius: 99px;
-}
-
-.online-card-thumb {
-  position: relative;
-  aspect-ratio: 2.5 / 3.5;
-  background: var(--bg-raised);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-  overflow: hidden;
-  cursor: pointer;
-  transition: all var(--transition);
-}
-.online-card-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 0.3s ease;
-}
-.online-card-thumb:hover {
-  border-color: var(--accent);
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 20%, transparent);
-}
-.online-card-thumb:hover img {
-  transform: scale(1.04);
-}
-
-.online-card-info {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.6) 70%, transparent 100%);
-  padding: 12px 6px 6px 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  pointer-events: none;
-}
-.online-card-name {
-  color: #fff;
-  font-size: 11px;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.online-card-meta {
-  color: var(--text-3);
-  font-size: 11px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* ===== Card overlays ===== */
-.online-card-add-overlay {
-  position: absolute;
-  inset: 0;
-  background: rgba(10, 6, 2, 0.55);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transition: opacity 0.2s ease;
-}
-.online-card-thumb:hover .online-card-add-overlay {
-  opacity: 1;
-}
-
-.online-card-added-badge {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  background: #10b981;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 700;
-  padding: 2px 5px;
-  border-radius: 4px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
-}
 
 .online-card-spinner {
   width: 20px;
@@ -1805,53 +1597,10 @@ body.light .pocket-price-badge {
   border-top-color: #fff;
   border-radius: 50%;
   animation: spinner 0.6s linear infinite;
-}body.light .online-card-info {
-  background: linear-gradient(to top, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.6) 70%, transparent 100%);
-
-}body.light .online-card-name {
-  color: #000;
-
-}body.light .online-card-meta {
-  color: #666;
-
 }
 
-/* ===== Search Suggestions Dropdown ===== */
-
-.suggestions-section {
-  padding: 4px 0;
-}
-.suggestions-section:not(:last-child) {
-  border-bottom: 1px solid var(--line);
-}
-.suggestions-section-title {
-  font: var(--text-label);
-  color: var(--text-2);
-  padding: 6px 10px 4px 10px;
-}
-.suggestion-item {
-  font-size: 12px;
-  color: var(--text-2);
-  padding: 6px 12px;
-  cursor: pointer;
-  transition: all var(--transition);
-}
-.suggestion-item:hover {
-  background: var(--bg-raised);
-  color: var(--text-1);
-}body.light .suggestions-section-title {
-  color: #888;
-
-}body.light .suggestion-item {
-  color: #333;
-
-}body.light .suggestion-item:hover {
-  color: #000;
-
-}
-
-/* ===== Liquid Glass Apple Style Modal ===== */
-.liquid-glass-backdrop {
+/* ===== Glass modals ===== */
+.glass-backdrop {
   position: fixed;
   inset: 0;
   z-index: 999;
@@ -1863,7 +1612,7 @@ body.light .pocket-price-badge {
   animation: fadeIn var(--dur-base) var(--ease-out) both;
 }
 
-.liquid-glass-modal {
+.glass-modal {
   width: 100%;
   max-width: 960px;
   height: 80vh;
@@ -1882,7 +1631,7 @@ body.light .pocket-price-badge {
 }
 
 /* Small dialogs (confirm, prompt): size to content. */
-.liquid-glass-modal.compact {
+.glass-modal.compact {
   height: auto;
   max-width: 420px;
   gap: var(--space-3);
@@ -1900,19 +1649,19 @@ body.light .pocket-price-badge {
 }
 
 /* Header */
-.liquid-glass-header {
+.glass-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   z-index: 2;
 }
 
-.liquid-glass-header h2 {
+.glass-header h2 {
   font: var(--text-title);
   color: var(--text-1);
 }
 
-.liquid-glass-close-btn {
+.glass-close-btn {
   width: 32px;
   height: 32px;
   border-radius: var(--radius-m);
@@ -1927,7 +1676,7 @@ body.light .pocket-price-badge {
   transition: all var(--transition);
 }
 
-.liquid-glass-close-btn:hover {
+.glass-close-btn:hover {
   background: var(--bg-hover);
   color: var(--text-1);
 }
@@ -1947,7 +1696,7 @@ body.light .pocket-price-badge {
   gap: 8px;
 }
 
-.liquid-glass-search-bar {
+.glass-search-bar {
   display: flex;
   background: var(--bg-raised);
   border: 1px solid var(--line-strong);
@@ -1957,9 +1706,9 @@ body.light .pocket-price-badge {
   transition: border-color var(--transition), box-shadow var(--transition);
 }
 
-body.light .liquid-glass-search-bar:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+body.light .glass-search-bar:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 
-.liquid-glass-search-input {
+.glass-search-input {
   flex: 1;
   background: transparent;
   border: none;
@@ -1969,34 +1718,11 @@ body.light .liquid-glass-search-bar:focus-within { border-color: var(--accent); 
   outline: none;
 }
 
-.liquid-glass-search-select {
-  background: var(--bg-raised);
-  border: none;
-  border-right: 1px solid var(--line);
-  border-radius: calc(var(--radius-m) - 2px) 0 0 calc(var(--radius-m) - 2px);
-  color: var(--text-2);
-  padding: 0 12px;
-  font-size: 13px;
-  cursor: pointer;
-  outline: none;
-  transition: all var(--transition);
-}
-
-.liquid-glass-search-select:hover {
-  color: var(--text-1);
-  background: var(--bg-hover);
-}
-
-.liquid-glass-search-select option {
-  background: var(--bg-surface);
-  color: var(--text-1);
-}
-
-.liquid-glass-search-input::placeholder {
+.glass-search-input::placeholder {
   color: var(--text-3);
 }
 
-.liquid-glass-search-btn {
+.glass-search-btn {
   background: var(--accent);
   color: var(--accent-text);
   border: none;
@@ -2010,39 +1736,19 @@ body.light .liquid-glass-search-bar:focus-within { border-color: var(--accent); 
   transition: all var(--transition);
 }
 
-.liquid-glass-search-btn:hover:not(:disabled) {
+.glass-search-btn:hover:not(:disabled) {
   background: color-mix(in srgb, var(--accent) 85%, var(--text-1));
   transform: translateY(-1px);
   box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
-.liquid-glass-search-btn:disabled {
+.glass-search-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
-/* Suggestions Dropdown in Modal */
-.liquid-suggestions-dropdown {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  background: var(--bg-surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  margin-top: 8px;
-  max-height: 250px;
-  overflow-y: auto;
-  z-index: 1000;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
-}
-body.light .liquid-suggestions-dropdown {
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.08);
-
-}
-
 /* Error */
-.liquid-glass-error {
+.glass-error {
   font-size: 13px;
   color: var(--danger);
   text-align: center;
@@ -2056,7 +1762,7 @@ body.light .liquid-suggestions-dropdown {
 }
 
 /* Results Area */
-.liquid-results-container {
+.search-results-container {
   flex: 1;
   overflow: hidden;
   position: relative;
@@ -2065,7 +1771,7 @@ body.light .liquid-suggestions-dropdown {
   flex-direction: column;
 }
 
-.liquid-results-grid {
+.search-results-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: 16px;
@@ -2074,19 +1780,19 @@ body.light .liquid-suggestions-dropdown {
   flex: 1;
 }
 
-.liquid-results-grid::-webkit-scrollbar {
+.search-results-grid::-webkit-scrollbar {
   width: 6px;
 }
-.liquid-results-grid::-webkit-scrollbar-track {
+.search-results-grid::-webkit-scrollbar-track {
   background: transparent;
 }
-.liquid-results-grid::-webkit-scrollbar-thumb {
+.search-results-grid::-webkit-scrollbar-thumb {
   background: var(--bg-hover);
   border-radius: 99px;
 }
 
-/* Liquid Glass Cards */
-.liquid-card-thumb {
+/* Glass cards */
+.search-card-thumb {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2098,7 +1804,7 @@ body.light .liquid-suggestions-dropdown {
   position: relative;
 }
 
-.liquid-card-thumb:hover {
+.search-card-thumb:hover {
   transform: translateY(-4px) scale(1.02);
   background: var(--bg-raised);
   border-color: var(--line-strong);
@@ -2106,37 +1812,37 @@ body.light .liquid-suggestions-dropdown {
     0 12px 24px rgba(0, 0, 0, 0.3),
     0 0 20px color-mix(in srgb, var(--accent) 15%, transparent);
 }
-body.light .liquid-card-thumb:hover {
+body.light .search-card-thumb:hover {
   box-shadow: 
     0 12px 24px rgba(0, 0, 0, 0.06),
     0 0 20px color-mix(in srgb, var(--accent) 10%, transparent);
 
 }
 
-.liquid-card-image-wrapper {
+.search-card-image-wrapper {
   position: relative;
   aspect-ratio: 2.5 / 3.5;
   border-radius: var(--radius-s);
   overflow: hidden;
   box-shadow: 0 4px 10px rgba(0,0,0,0.3);
 }
-body.light .liquid-card-image-wrapper {
+body.light .search-card-image-wrapper {
   box-shadow: 0 4px 10px rgba(0,0,0,0.1);
 
 }
 
-.liquid-card-image-wrapper img {
+.search-card-image-wrapper img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   transition: transform 0.5s ease;
 }
 
-.liquid-card-thumb:hover .liquid-card-image-wrapper img {
+.search-card-thumb:hover .search-card-image-wrapper img {
   transform: scale(1.06);
 }
 
-.liquid-card-overlay {
+.search-card-overlay {
   position: absolute;
   inset: 0;
   background: rgba(10, 6, 2, 0.55);
@@ -2147,15 +1853,15 @@ body.light .liquid-card-image-wrapper {
   transition: opacity 0.2s ease;
 }
 
-.liquid-card-overlay.active {
+.search-card-overlay.active {
   opacity: 1;
 }
 
-.liquid-card-thumb:hover .liquid-card-overlay {
+.search-card-thumb:hover .search-card-overlay {
   opacity: 1;
 }
 
-.liquid-card-added-badge {
+.search-card-added-badge {
   position: absolute;
   top: 8px;
   right: 8px;
@@ -2169,13 +1875,13 @@ body.light .liquid-card-image-wrapper {
   box-shadow: 0 4px 10px rgba(0,0,0,0.2);
 }
 
-.liquid-card-info {
+.search-card-info {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.liquid-card-name {
+.search-card-name {
   font-size: 11px;
   font-weight: 600;
   color: var(--text-1);
@@ -2184,7 +1890,7 @@ body.light .liquid-card-image-wrapper {
   text-overflow: ellipsis;
 }
 
-.liquid-card-meta {
+.search-card-meta {
   font-size: 11px;
   color: var(--text-3);
   white-space: nowrap;
@@ -2193,7 +1899,7 @@ body.light .liquid-card-image-wrapper {
 }
 
 /* Loading & Empty States */
-.liquid-glass-loading {
+.glass-loading {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2203,7 +1909,7 @@ body.light .liquid-card-image-wrapper {
   color: var(--text-2);
 }
 
-.liquid-glass-spinner-large {
+.glass-spinner-large {
   width: 40px;
   height: 40px;
   border: 3px solid var(--line);
@@ -2212,7 +1918,7 @@ body.light .liquid-card-image-wrapper {
   animation: spinner 0.8s cubic-bezier(0.5, 0.1, 0.4, 0.9) infinite;
 }
 
-.liquid-empty-state {
+.search-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2226,70 +1932,36 @@ body.light .liquid-card-image-wrapper {
   flex: 1;
 }
 
-.liquid-empty-state svg {
+.search-empty svg {
   width: 48px;
   height: 48px;
   stroke: var(--text-3);
   opacity: 0.6;
 }
 
-.liquid-empty-state p {
+.search-empty p {
   font-size: 13px;
   line-height: 1.6;
   color: var(--text-2);
 }
 
-/* ===== Liquid Glass Pocket Modal Specifics ===== */
-.liquid-pocket-body {
-  display: grid;
-  grid-template-columns: 1.15fr 0.85fr;
-  gap: 24px;
+/* ===== Pocket modal ===== */
+.pocket-modal-body {
   flex: 1;
   overflow: hidden;
   z-index: 2;
   margin-top: 10px;
 }
-
-@media (max-width: 768px) {
-  .liquid-pocket-body {
-    grid-template-columns: 1fr;
-    overflow-y: auto;
-  }
-}
-
-.liquid-pocket-left {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  overflow-y: auto;
-  padding-right: 8px;
-}
-
-.liquid-pocket-left::-webkit-scrollbar {
-  width: 4px;
-}
-.liquid-pocket-left::-webkit-scrollbar-track {
-  background: transparent;
-}
-.liquid-pocket-left::-webkit-scrollbar-thumb {
-  background: var(--bg-hover);
-  border-radius: 99px;
-}
-
-.liquid-pocket-right {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  overflow: hidden;
-}
-
-.liquid-pocket-right .pocket-modal-grid {
-  flex: 1;
+.pocket-modal-scroll {
+  max-height: calc(90vh - 140px);
   overflow-y: auto;
   padding-right: 4px;
 }
+.pocket-modal-scroll::-webkit-scrollbar { width: 4px; }
+.pocket-modal-scroll::-webkit-scrollbar-track { background: transparent; }
+.pocket-modal-scroll::-webkit-scrollbar-thumb { background: var(--bg-hover); border-radius: 99px; }
 
-.liquid-glass-pocket-footer {
+.glass-pocket-footer {
   z-index: 2;
   border-top: 1px solid var(--line);
   padding-top: 12px;
@@ -2338,66 +2010,10 @@ body.light .pocket-preview-container {
   transform-origin: center center;
 }
 
-/* ===== Price Refresh Spinner ===== */
-
 /* ===== Library Modal & Folder Styles ===== */
 .modal-card-grid-container.dragover {
-  border-color: var(--accent) !important;
-  background: color-mix(in srgb, var(--accent) 5%, transparent) !important;
-}
-
-/* Custom layout for folders list item rows on hover */
-.folder-item-row .folder-actions {
-  opacity: 0;
-  transition: opacity 0.15s ease;
-}
-
-.folder-item-row:hover .folder-actions,
-.folder-item-row:focus-within .folder-actions {
-  opacity: 1;
-}
-
-.folder-item-row.active {
-  background: var(--bg-hover) !important;
-}
-
-.folder-item-row.active button {
-  color: var(--text-1) !important;
-  font-weight: 600;
-}
-body.light .folder-item-row.active {
-  background: rgba(0, 0, 0, 0.05) !important;
-
-}
-body.light .folder-item-row.active button {
-  color: var(--text-1) !important;
-
-}
-
-.folder-item-btn {
-  transition: background-color 0.15s, color 0.15s;
-}
-
-.folder-item-btn:hover {
-  background: rgba(255, 255, 255, 0.04) !important;
-  color: var(--text-1) !important;
-}
-body.light .folder-item-btn:hover {
-  background: rgba(0, 0, 0, 0.03) !important;
-  color: var(--text-1) !important;
-
-}
-
-.folder-item-row {
-  transition: background-color 0.15s;
-}
-
-.folder-item-row:hover {
-  background: rgba(255, 255, 255, 0.04) !important;
-}
-body.light .folder-item-row:hover {
-  background: rgba(0, 0, 0, 0.03) !important;
-
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
 }
 
 /* ===== Card Detail Modal Premium Styles ===== */
@@ -2556,25 +2172,12 @@ body.light .folder-item-row:hover {
   box-shadow: 0 0 0 2px rgba(124, 77, 255, 0.2);
   outline: none;
 }
-
-.detail-input-readonly {
-  background: rgba(255, 255, 255, 0.01) !important;
-  color: var(--text-2) !important;
-  border-color: var(--line) !important;
-  cursor: not-allowed;
-  user-select: none;
-}
 body.light .detail-image-container {
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
 
 }
 body.light .detail-image-container:hover {
   box-shadow: 0 15px 35px rgba(0, 0, 0, 0.15);
-
-}
-body.light .detail-input-readonly {
-  background: rgba(0, 0, 0, 0.01) !important;
-  border-color: rgba(0, 0, 0, 0.03) !important;
 
 }
 
@@ -2685,10 +2288,13 @@ body.light .undo-banner {
   border-radius: var(--radius-m);
   padding: 16px;
   cursor: pointer;
-  transition: all var(--transition);
+  transition: border-color var(--transition), background-color var(--transition);
   display: flex;
   flex-direction: column;
   gap: 8px;
+  font: inherit;
+  text-align: left;
+  color: inherit;
 }
 
 .option-card:hover {
@@ -2751,8 +2357,7 @@ body.light .option-card.active {
   justify-content: space-between;
   padding: 8px 12px;
   border-radius: var(--radius-s);
-  cursor: pointer;
-  transition: all var(--transition);
+  transition: background-color var(--transition);
 }
 
 .selection-row:hover {
@@ -2760,9 +2365,11 @@ body.light .option-card.active {
 }
 
 .selection-row-left {
+  flex: 1;
   display: flex;
   align-items: center;
   gap: 10px;
+  cursor: pointer;
 }
 
 .selection-row-name {
@@ -2785,6 +2392,25 @@ body.light .option-card.active {
   color: var(--text-3);
   font-size: 13px;
 }
+
+.selection-title { font: var(--text-caption); color: var(--text-2); }
+.selection-actions { display: flex; gap: var(--space-2); }
+.btn-text {
+  padding: 0;
+  border: none;
+  background: none;
+  font: var(--text-caption);
+  color: var(--text-2);
+  cursor: pointer;
+}
+.btn-text.accent { color: var(--accent); }
+.btn-text:hover { color: var(--text-1); }
+
+/* Backup export and import dialogs. */
+.backup-modal { max-width: 550px; height: auto; max-height: 90vh; }
+.backup-modal-body { display: flex; flex-direction: column; gap: var(--space-4); margin: 10px 0; }
+.backup-modal-intro { margin: 0; font: var(--text-body); color: var(--text-2); }
+.glass-header-title { display: flex; align-items: center; gap: var(--space-2); }
 
 /* ===== Toast Notifications ===== */
 .toast-container {
@@ -2881,9 +2507,13 @@ body.light .option-card.active {
 }
 .library-folder-btn:hover { background: var(--bg-raised); color: var(--text-1); }
 .library-folder-btn.active, .folder-item-row.active .library-folder-btn { background: var(--bg-hover); color: var(--text-1); font-weight: 600; }
-.folder-item-row { display: flex; align-items: center; border-radius: 8px; }
+.folder-item-row { display: flex; align-items: center; border-radius: 8px; transition: background-color var(--transition); }
+.folder-item-row:hover { background: var(--bg-raised); }
+.folder-item-row.active { background: var(--bg-hover); }
 .folder-item-row .library-folder-btn { flex: 1; min-width: 0; }
-.folder-item-row .folder-actions { display: flex; gap: 2px; padding-right: 6px; }
+/* Rename and delete show on the row under the pointer or keyboard focus. */
+.folder-item-row .folder-actions { display: flex; gap: 2px; padding-right: 6px; opacity: 0; transition: opacity var(--transition); }
+.folder-item-row:is(:hover, :focus-within) .folder-actions { opacity: 1; }
 .folder-item-row .folder-actions button { display: grid; place-items: center; width: 28px; height: 28px; background: transparent; border: none; border-radius: var(--radius-s); color: var(--text-2); cursor: pointer; transition: background var(--transition), color var(--transition); }
 .folder-item-row .folder-actions button:hover { background: var(--bg-raised); color: var(--text-1); }
 .folder-item-row .folder-actions button:last-child:hover { color: var(--danger); }
@@ -2973,7 +2603,6 @@ body.light .option-card.active {
   cursor: pointer;
 }
 
-/* Respect the system "reduce motion" setting: no background animation or flips. */
 /* ===== Shelf landing screen: a dark gallery (DESIGN.md §7) ===== */
 /* Always dark (it takes the dark tokens at the top of this file): the lamps need a night to light. */
 .shelf {
@@ -2982,7 +2611,7 @@ body.light .option-card.active {
   --text-1: #efe8dc;
   --bg-raised: var(--glass-raised);
   --bg-hover: var(--glass-hover);
-  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-display: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -3107,8 +2736,7 @@ body.light .option-card.active {
   inset: 0 0 12px;
   clip-path: polygon(1.5% 0, 98.5% 0, 100% 100%, 0 100%);
   background: linear-gradient(rgba(255, 255, 255, 0.03), rgba(200, 240, 225, 0.14));
-  backdrop-filter: blur(2px) saturate(140%);
-  backdrop-filter: url(#lg-refract) blur(2px) saturate(140%);
+  backdrop-filter: url(#control-refract) blur(2px) saturate(140%);
 }
 /* The cut edge: float glass is green where you see its thickness. */
 .shelf-glass::after {
@@ -3133,7 +2761,7 @@ body.light .option-card.active {
   pointer-events: none;
   background: repeating-radial-gradient(ellipse 60% 140% at 50% -20%, rgba(205, 255, 238, 0.16) 0 1.5px, transparent 2.5px 10px);
   mask: radial-gradient(50% 100% at 50% 0, #000, transparent 75%);
-  filter: url(#lg-refract);
+  filter: url(#control-refract);
 }
 
 /* A binder in three-quarter view, its brass label on the cover. */
@@ -3247,11 +2875,17 @@ body.light .option-card.active {
   animation: fadeIn 0.45s ease-out;
 }
 
-/* The first page sits right of centre; the cover opens onto the left half, as the spread will. */
+/* The first page sits right of centre; the cover opens onto the left half, as the spread will.
+   Pockets keep the binder view's 5:7 proportions, sized from the page height. */
 .shelf-opening {
+  --page-h: min(68vh, 560px);
+  --page-pad: 14px;
+  --pocket-gap-base: 6px;
+  --pocket-h-base: calc((var(--page-h) - 2 * var(--page-pad) - (var(--rows) - 1) * var(--pocket-gap-base)) / var(--rows));
+  --pocket-w-base: calc(var(--pocket-h-base) * 5 / 7);
   position: relative;
-  height: min(68vh, 560px);
-  aspect-ratio: 5 / 7;
+  height: var(--page-h);
+  width: calc(var(--cols) * var(--pocket-w-base) + (var(--cols) - 1) * var(--pocket-gap-base) + 2 * var(--page-pad));
   translate: 50% 0;
   perspective: 2000px;
   will-change: transform;
@@ -3259,17 +2893,7 @@ body.light .option-card.active {
 .shelf-opening-page,
 .shelf-opening-cover,
 .shelf-opening-inside { position: absolute; inset: 0; border-radius: 4px 12px 12px 4px; }
-.shelf-opening-page { background: #111214; box-shadow: 0 30px 60px rgba(0, 0, 0, 0.6); }
-/* The page's pockets, as many as the binder has. */
-.shelf-opening-page::before {
-  content: "";
-  position: absolute;
-  inset: 7% 6%;
-  background:
-    repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--cols) - 6px), #111214 0 calc(100% / var(--cols))),
-    repeating-linear-gradient(transparent 0 calc(100% / var(--rows) - 6px), #111214 0 calc(100% / var(--rows))),
-    rgba(255, 255, 255, 0.06);
-}
+.shelf-opening-page { padding: var(--page-pad); background: #000; box-shadow: 0 30px 60px rgba(0, 0, 0, 0.6); }
 .shelf-opening-cover {
   transform-origin: left center;
   transform-style: preserve-3d;
@@ -3301,7 +2925,7 @@ body.light .option-card.active {
 .shelf-back-btn svg { width: 22px; height: 22px; }
 
 /* Settings dialog. */
-.liquid-glass-modal.compact.settings-modal { max-width: 460px; }
+.glass-modal.compact.settings-modal { max-width: 460px; }
 
 .settings-section {
   display: flex;
@@ -3402,15 +3026,15 @@ body.light .option-card.active {
 
 /* ===== Motion layer (DESIGN.md §6) ===== */
 /* Press feedback on compact controls. */
-:where(.rail-btn, .sidebar-toggle-btn, .liquid-glass-close-btn, .grid-preset, .color-dot, .library-action-btn, .toast-close) {
+:where(.rail-btn, .sidebar-toggle-btn, .glass-close-btn, .grid-preset, .color-dot, .library-action-btn, .toast-close) {
   transition-property: background-color, border-color, color, transform;
   transition-duration: var(--dur-base);
   transition-timing-function: var(--spring);
 }
-:where(.rail-btn, .sidebar-toggle-btn, .liquid-glass-close-btn, .grid-preset, .color-dot, .library-action-btn, .toast-close):active { transform: scale(0.94); transition-duration: var(--dur-fast); }
+:where(.rail-btn, .sidebar-toggle-btn, .glass-close-btn, .grid-preset, .color-dot, .library-action-btn, .toast-close):active { transform: scale(0.94); transition-duration: var(--dur-fast); }
 
 /* Card grids: new cards rise in, a short stagger ordered by position (sibling-index needs Chromium 138+, Electron 45 ships 140). */
-:is(.card-grid, .library-modal-grid, .liquid-results-grid) > * {
+:is(.card-grid, .library-modal-grid, .search-results-grid) > * {
   animation: cardRise var(--dur-slow) var(--spring) both;
   animation-delay: calc(min(sibling-index(), 18) * 18ms);
 }
@@ -3419,26 +3043,26 @@ body.light .option-card.active {
 }
 
 /* The Animations setting turns all of it off, like the system "reduce motion". */
-.app.no-motion :is(.card-grid, .library-modal-grid, .liquid-results-grid) > * { animation: none; }
+.app.no-motion :is(.card-grid, .library-modal-grid, .search-results-grid) > * { animation: none; }
 .app.no-motion .pocket:not(.empty):hover { transform: none; }
 .app.no-motion .pocket:not(.empty)::after { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
 
-/* ===== Liquid glass (DESIGN.md §6) ===== */
+/* ===== Glass (DESIGN.md §6) ===== */
 
 /* The binder screen floats on the room: panels are glass cards inset from the window edges. */
 .app:not(.shelf-mode) { padding: 10px; gap: 10px; }
 .app:not(.shelf-mode) .workspace { gap: 0; }
 
-/* Persistent panels refract what moves behind them (useLiquidGlass sets --glass-refract). */
+/* Persistent panels refract what moves behind them (useGlass sets --glass-refract). */
 .glass {
   position: relative;
   isolation: isolate;
   background: var(--glass-tint);
-  backdrop-filter: blur(18px) saturate(1.8) var(--glass-refract,);
+  backdrop-filter: blur(10px) saturate(1.6) var(--glass-refract,);
   border-radius: var(--radius-glass);
   box-shadow: inset 0 1px 0 var(--glass-edge), inset 0 0 0 1px var(--glass-edge-soft), var(--glass-shadow);
 }
@@ -3469,21 +3093,21 @@ body.light .option-card.active {
 .page-nav.glass { border-radius: 20px; }
 /* Inside glass, raised things (inputs, buttons, the selected row) are glass too: tinted, not opaque. Captions
    use the secondary text: over a moving backdrop a third grey cannot stay AA. */
-.glass, :is(.liquid-glass-modal, .modal, .header-popover, .action-menu-list) {
+.glass, :is(.glass-modal, .modal, .header-popover, .action-menu-list) {
   --bg-raised: var(--glass-raised);
   --bg-hover: var(--glass-hover);
 }
 .glass { --text-3: var(--text-2); }
 
 /* Transient surfaces are frosted glass: same material, no refraction, more tint for reading. */
-:is(.liquid-glass-modal, .modal, .header-popover, .action-menu-list, .toast) {
+:is(.glass-modal, .modal, .header-popover, .action-menu-list, .toast) {
   background: var(--glass-tint-strong);
-  backdrop-filter: blur(28px) saturate(1.8);
+  backdrop-filter: blur(18px) saturate(1.6);
   border-color: var(--glass-edge-soft);
   box-shadow: inset 0 1px 0 var(--glass-edge), var(--glass-shadow);
 }
-:is(.liquid-glass-modal, .modal) { border-radius: var(--radius-glass); }
-:is(.liquid-glass-backdrop, .modal-backdrop) {
+:is(.glass-modal, .modal) { border-radius: var(--radius-glass); }
+:is(.glass-backdrop, .modal-backdrop) {
   background: rgba(10, 6, 2, 0.4);
   backdrop-filter: blur(6px) saturate(1.2);
 }
@@ -3530,29 +3154,28 @@ body.light .option-card.active {
   .ambient-layer img { animation: none; }
 }
 
-/* ===== Liquid glass controls (liquid-glass-js recipe) ===== */
+/* ===== Glass controls ===== */
 /* Buttons are clear pills: a specular top edge, a shaded bottom edge, a light lift, and (Chromium) the
-   #lg-refract filter from index.html bending what lies behind them. State still shows through color and text. */
-:is(.btn, .rail-btn, .sidebar-toggle-btn, .liquid-glass-close-btn, .library-modal-btn, .library-action-btn, .grid-preset, .liquid-glass-search-btn) {
+   #control-refract filter from index.html bending what lies behind them. State still shows through color and text. */
+:is(.btn, .rail-btn, .sidebar-toggle-btn, .glass-close-btn, .library-modal-btn, .library-action-btn, .grid-preset, .glass-search-btn) {
   border: 1px solid var(--glass-edge-soft);
   border-radius: 999px;
   background-color: var(--glass-raised);
   box-shadow: inset 0 1px 0 var(--glass-edge), inset 0 -1px 0 rgba(0, 0, 0, 0.18), 0 3px 10px rgba(0, 0, 0, 0.18);
-  backdrop-filter: blur(12px) saturate(160%);
-  backdrop-filter: url(#lg-refract) blur(12px) saturate(160%);
+  backdrop-filter: url(#control-refract) blur(4px) saturate(160%);
 }
-:is(.btn, .rail-btn, .sidebar-toggle-btn, .liquid-glass-close-btn, .library-modal-btn, .library-action-btn, .grid-preset, .liquid-glass-search-btn):hover:not(:disabled) {
+:is(.btn, .rail-btn, .sidebar-toggle-btn, .glass-close-btn, .library-modal-btn, .library-action-btn, .grid-preset, .glass-search-btn):hover:not(:disabled) {
   box-shadow: inset 0 1px 0 var(--glass-light), inset 0 -1px 0 rgba(0, 0, 0, 0.18), 0 5px 14px rgba(0, 0, 0, 0.24);
 }
 /* The main action is glass tinted with the accent. */
-:is(.btn-primary, .liquid-glass-search-btn) {
-  background-color: color-mix(in srgb, var(--accent) 82%, transparent);
+:is(.btn-primary, .glass-search-btn) {
+  background-color: color-mix(in srgb, var(--accent) 68%, transparent);
   border-color: color-mix(in srgb, var(--accent) 60%, #fff);
   color: var(--accent-text);
 }
-.btn[aria-pressed="true"] { background-color: color-mix(in srgb, var(--accent) 78%, transparent); color: var(--accent-text); }
+.btn[aria-pressed="true"] { background-color: color-mix(in srgb, var(--accent) 64%, transparent); color: var(--accent-text); }
 
 @media (prefers-reduced-transparency: reduce) {
-  .glass, :is(.liquid-glass-modal, .modal, .header-popover, .action-menu-list, .toast) { background: var(--bg-surface); backdrop-filter: none; }
-  :is(.btn, .rail-btn, .sidebar-toggle-btn, .liquid-glass-close-btn, .library-modal-btn, .library-action-btn, .grid-preset, .liquid-glass-search-btn) { backdrop-filter: none; }
+  .glass, :is(.glass-modal, .modal, .header-popover, .action-menu-list, .toast) { background: var(--bg-surface); backdrop-filter: none; }
+  :is(.btn, .rail-btn, .sidebar-toggle-btn, .glass-close-btn, .library-modal-btn, .library-action-btn, .grid-preset, .glass-search-btn) { backdrop-filter: none; }
 }

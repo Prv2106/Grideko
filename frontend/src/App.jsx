@@ -9,10 +9,11 @@ import EditCardModal from "./components/modals/EditCardModal.jsx";
 import LibrarySidebar from "./components/LibrarySidebar.jsx";
 import LibraryModal from "./components/LibraryModal.jsx";
 import Shelf from "./components/Shelf.jsx";
+import BinderChecklist from "./components/BinderChecklist.jsx";
 import SettingsModal from "./components/SettingsModal.jsx";
 import BinderList from "./components/BinderList.jsx";
 import Ambient from "./components/Ambient.jsx";
-import useLiquidGlass from "./hooks/useLiquidGlass.js";
+import useGlass from "./hooks/useGlass.js";
 import usePointerLight from "./hooks/usePointerLight.js";
 import { useStoredFlag } from "./hooks/useStoredFlag.js";
 import { useEvent } from "./hooks/useEvent.js";
@@ -41,9 +42,6 @@ import { downloadBlob } from "./utils/download.js";
 import { fitZoom } from "./utils/zoom.js";
 import { getLanguage, t } from "./i18n/index.js";
 
-// Folder that receives images pasted from the clipboard.
-
-
 // ===== Main App =====
 export default function App() {
   const [binders, setBindersState] = useState([]);
@@ -53,12 +51,6 @@ export default function App() {
   const [animations, setAnimations] = useStoredFlag("grideko.animations", true);
   const [music, setMusic] = useStoredFlag("grideko.music", false);
   const [showShelf, setShowShelf] = useState(shelfOnStart);
-
-  useEffect(() => {
-    if (!music) return undefined;
-    piano.start();
-    return piano.stop;
-  }, [music]);
   const [pageIdx, setPageIdx] = useState(0);
   const [flipState, setFlipState] = useState({
     isFlipping: false,
@@ -130,6 +122,13 @@ export default function App() {
   const [showUndoBanner, setShowUndoBanner] = useState(false);
   const [undoDetails, setUndoDetails] = useState(null);
 
+  // The background piano plays while the setting is on; turning it off fades it out.
+  useEffect(() => {
+    if (!music) return undefined;
+    piano.start();
+    return piano.stop;
+  }, [music]);
+
   const addedCardIds = useMemo(
     () => new Set(library.filter((card) => card.externalId).map(onlineKey)),
     [library]
@@ -168,10 +167,10 @@ export default function App() {
   const reload = useCallback(async (selectId) => {
     try {
       const data = await api.getState();
-      setBinders(data.binders ?? []);
-      setLibrary(data.library ?? []);
-      setRecentlyDeleted(data.recentlyDeleted ?? []);
-      setFolders(data.folders ?? []);
+      setBinders(data.binders);
+      setLibrary(data.library);
+      setRecentlyDeleted(data.recentlyDeleted);
+      setFolders(data.folders);
       setShelves(data.shelves);
       setLoadError(null);
       if (selectId) {
@@ -479,11 +478,11 @@ export default function App() {
     ? (flipState.direction === 'next' ? flipState.newRightPage : flipState.oldRightPage)
     : rightPage;
 
-  // Liquid glass: the room behind the binder is lit by the open spread, and the panels refract it.
+  // Glass: the room behind the binder is lit by the open spread, and the panels refract it.
   usePointerLight();
-  const sidebarGlass = useLiquidGlass(18);
-  const headerGlass = useLiquidGlass(18);
-  const navGlass = useLiquidGlass(20);
+  const sidebarGlass = useGlass();
+  const headerGlass = useGlass();
+  const navGlass = useGlass();
   const ambientUrls = useMemo(() => pageThumbUrls([leftPage, rightPage], libraryById), [leftPage, rightPage, libraryById]);
 
   // Two-phase page turn: mount the turning page paused, decode the incoming
@@ -758,7 +757,7 @@ export default function App() {
     try {
       const result = await api.previewBackup(file);
       setImportPreviewData(result);
-      setSelectedImportBinders(new Set((result.binders ?? []).map((binder) => binder.id)));
+      setSelectedImportBinders(new Set(result.binders.map((binder) => binder.id)));
       setImportType("all");
       setShowImportPreviewModal(true);
     } catch (error) {
@@ -818,17 +817,18 @@ export default function App() {
   }
 
   // The open binder always fits the workspace: on opening, and whenever the workspace changes size (side columns
-  // opening or closing, window resizes). A manual zoom sticks until the next of those.
+  // opening or closing, window resizes). A manual zoom sticks until the next of those: the border box is observed
+  // and measured, so the scrollbar a zoom-in brings is not a resize.
   const openBinderId = showShelf ? null : activeId;
-  const openBinderCols = bindersRef.current.find((item) => item.id === openBinderId)?.cols;
-  const openBinderRows = bindersRef.current.find((item) => item.id === openBinderId)?.rows;
+  const openBinderCols = binder?.cols;
+  const openBinderRows = binder?.rows;
   useLayoutEffect(() => {
     const body = workspaceBodyRef.current;
     if (!body) return; // No binder view on screen.
-    const fit = () => setZoom(fitZoom(openBinderCols, openBinderRows, body.clientWidth, body.clientHeight));
+    const fit = () => setZoom(fitZoom(openBinderCols, openBinderRows, body.offsetWidth, body.offsetHeight));
     fit();
     const observer = new ResizeObserver(fit);
-    observer.observe(body);
+    observer.observe(body, { box: "border-box" });
     return () => observer.disconnect();
   }, [openBinderId, openBinderCols, openBinderRows]);
 
@@ -1253,6 +1253,7 @@ export default function App() {
         <Shelf
           shelves={shelves}
           binders={binders}
+          libraryById={libraryById}
           animate={animations}
           music={music}
           onToggleMusic={() => setMusic(!music)}
@@ -1412,12 +1413,12 @@ export default function App() {
                         onChange={(e) => setZoom(parseFloat(e.target.value))} 
                         style={{ width: "100%", accentColor: "var(--accent)", cursor: "pointer" }} 
                       />
-                      <button 
-                        className="btn btn-sm" 
-                        style={{ width: "100%", justifyContent: "center", marginTop: "4px", padding: "4px 8px" }} 
+                      <button
+                        className="btn btn-sm"
+                        style={{ width: "100%", justifyContent: "center", marginTop: "4px", padding: "4px 8px" }}
                         onClick={() => { setZoom(1.0); setActivePopover(null); }}
                       >
-                        Reset (100%)
+                        {t("zoom.reset")}
                       </button>
                     </div>
                   )}
@@ -1606,116 +1607,52 @@ export default function App() {
       {/* === Modal === */}
       {showModal && <CreateModal onClose={() => setShowModal(false)} onCreate={handleCreateBinder} />}
 
-      {/* === Selective Export Modal === */}
       {showExportModal && (
-        <div className="liquid-glass-backdrop" onClick={() => setShowExportModal(false)}>
-          <div className="liquid-glass-modal" role="dialog" aria-modal="true" aria-label={t("export.title")} style={{ maxWidth: "550px", height: "auto", maxHeight: "90vh" }} onClick={(e) => e.stopPropagation()}>
-            <div className="liquid-glass-header">
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+        <div className="glass-backdrop" onClick={() => setShowExportModal(false)}>
+          <div className="glass-modal backup-modal" role="dialog" aria-modal="true" aria-label={t("export.title")} onClick={(e) => e.stopPropagation()}>
+            <div className="glass-header">
+              <div className="glass-header-title">
                 <IconDownload />
                 <h2>{t("export.title")}</h2>
               </div>
-              <button 
-                className="liquid-glass-close-btn" 
-                onClick={() => setShowExportModal(false)}
-                title={t("common.close")}
-              >
+              <button className="glass-close-btn" onClick={() => setShowExportModal(false)} title={t("common.close")} aria-label={t("common.close")}>
                 &times;
               </button>
             </div>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: "16px", margin: "10px 0" }}>
-              <p style={{ fontSize: "13px", color: "var(--text-2)", lineHeight: "1.4" }}>
-                {t("export.intro")}
-              </p>
-
+            <div className="backup-modal-body">
+              <p className="backup-modal-intro">{t("export.intro")}</p>
               <div className="option-card-grid">
-                <div 
-                  className={`option-card ${exportType === "all" ? "active" : ""}`}
-                  onClick={() => setExportType("all")}
-                >
+                <button type="button" className={"option-card" + (exportType === "all" ? " active" : "")} aria-pressed={exportType === "all"} onClick={() => setExportType("all")}>
                   <span className="option-card-title">{t("export.all")}</span>
                   <span className="option-card-desc">{t("export.allDesc")}</span>
-                </div>
-                <div 
-                  className={`option-card ${exportType === "selected" ? "active" : ""}`}
-                  onClick={() => setExportType("selected")}
-                >
+                </button>
+                <button type="button" className={"option-card" + (exportType === "selected" ? " active" : "")} aria-pressed={exportType === "selected"} onClick={() => setExportType("selected")}>
                   <span className="option-card-title">{t("export.select")}</span>
                   <span className="option-card-desc">{t("export.selectDesc")}</span>
-                </div>
+                </button>
               </div>
-
               {exportType === "selected" && (
-                <div className="selection-container">
-                  <div className="selection-header">
-                    <span style={{ fontSize: "11px", fontWeight: "700", textTransform: "uppercase", color: "var(--text-3)" }}>
-                      {t("export.list", { selected: selectedExportBinders.size, total: binders.length })}
-                    </span>
-                    <div style={{ display: "flex", gap: "8px" }}>
-                      <button 
-                        className="btn-text" 
-                        style={{ fontSize: "11px", background: "none", border: "none", color: "var(--accent-text || var(--accent))", cursor: "pointer" }}
-                        onClick={() => setSelectedExportBinders(new Set(binders.map(b => b.id)))}
-                      >
-                        {t("common.selectAll")}
-                      </button>
-                      <button 
-                        className="btn-text" 
-                        style={{ fontSize: "11px", background: "none", border: "none", color: "var(--text-3)", cursor: "pointer" }}
-                        onClick={() => setSelectedExportBinders(new Set())}
-                      >
-                        {t("common.deselectAll")}
-                      </button>
-                    </div>
-                  </div>
-                  <div className="selection-list">
-                    {binders.length === 0 ? (
-                      <div className="selection-empty">{t("export.empty")}</div>
-                    ) : (
-                      binders.map(b => {
-                        const isChecked = selectedExportBinders.has(b.id);
-                        return (
-                          <div 
-                            key={b.id} 
-                            className="selection-row"
-                            onClick={() => {
-                              const next = new Set(selectedExportBinders);
-                              if (next.has(b.id)) {
-                                next.delete(b.id);
-                              } else {
-                                next.add(b.id);
-                              }
-                              setSelectedExportBinders(next);
-                            }}
-                          >
-                            <div className="selection-row-left">
-                              <input 
-                                type="checkbox" 
-                                checked={isChecked}
-                                onChange={() => {}} // Gestito da onClick
-                                style={{ pointerEvents: "none" }}
-                              />
-                              <span className="selection-row-name">{b.name}</span>
-                            </div>
-                            <span className="selection-row-count">
-                              {b.pages ? b.pages.reduce((acc, p) => acc + (p.slots ? Object.values(p.slots).filter(Boolean).length : 0), 0) : 0} {t("app.cards")}
-                            </span>
-                          </div>
-                        );
-                      })
-                    )}
-                  </div>
-                </div>
+                <BinderChecklist
+                  title={t("export.list", { selected: selectedExportBinders.size, total: binders.length })}
+                  empty={t("export.empty")}
+                  rows={binders.map((item) => ({
+                    id: item.id,
+                    name: item.name,
+                    cards: item.pages.reduce((count, page) => count + Object.values(page.slots).filter(Boolean).length, 0),
+                  }))}
+                  selected={selectedExportBinders}
+                  onChange={setSelectedExportBinders}
+                />
               )}
             </div>
 
-            <div className="modal-actions" style={{ marginTop: "12px" }}>
+            <div className="modal-actions">
               <button className="btn btn-secondary" onClick={() => setShowExportModal(false)}>
                 {t("common.cancel")}
               </button>
-              <button 
-                className="btn btn-primary" 
+              <button
+                className="btn btn-primary"
                 onClick={executeExportBackup}
                 disabled={exporting || (exportType === "selected" && selectedExportBinders.size === 0)}
               >
@@ -1726,114 +1663,48 @@ export default function App() {
         </div>
       )}
 
-      {/* === Selective Import Preview Modal === */}
       {showImportPreviewModal && importPreviewData && (
-        <div className="liquid-glass-backdrop" onClick={() => setShowImportPreviewModal(false)}>
-          <div className="liquid-glass-modal" role="dialog" aria-modal="true" aria-label={t("import.title")} style={{ maxWidth: "550px", height: "auto", maxHeight: "90vh" }} onClick={(e) => e.stopPropagation()}>
-            <div className="liquid-glass-header">
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+        <div className="glass-backdrop" onClick={() => setShowImportPreviewModal(false)}>
+          <div className="glass-modal backup-modal" role="dialog" aria-modal="true" aria-label={t("import.title")} onClick={(e) => e.stopPropagation()}>
+            <div className="glass-header">
+              <div className="glass-header-title">
                 <IconUpload />
                 <h2>{t("import.title")}</h2>
               </div>
-              <button 
-                className="liquid-glass-close-btn" 
-                onClick={() => setShowImportPreviewModal(false)}
-                title={t("common.close")}
-              >
+              <button className="glass-close-btn" onClick={() => setShowImportPreviewModal(false)} title={t("common.close")} aria-label={t("common.close")}>
                 &times;
               </button>
             </div>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: "16px", margin: "10px 0" }}>
-              <p style={{ fontSize: "13px", color: "var(--text-2)", lineHeight: "1.4" }}>
-                {t("import.intro", { cards: importPreviewData.totalCards })}
-              </p>
-
+            <div className="backup-modal-body">
+              <p className="backup-modal-intro">{t("import.intro", { cards: importPreviewData.totalCards })}</p>
               <div className="option-card-grid">
-                <div 
-                  className={`option-card ${importType === "all" ? "active" : ""}`}
-                  onClick={() => setImportType("all")}
-                >
+                <button type="button" className={"option-card" + (importType === "all" ? " active" : "")} aria-pressed={importType === "all"} onClick={() => setImportType("all")}>
                   <span className="option-card-title">{t("import.all")}</span>
                   <span className="option-card-desc">{t("import.allDesc", { binders: importPreviewData.binders.length, cards: importPreviewData.totalCards })}</span>
-                </div>
-                <div 
-                  className={`option-card ${importType === "selected" ? "active" : ""}`}
-                  onClick={() => setImportType("selected")}
-                >
+                </button>
+                <button type="button" className={"option-card" + (importType === "selected" ? " active" : "")} aria-pressed={importType === "selected"} onClick={() => setImportType("selected")}>
                   <span className="option-card-title">{t("export.select")}</span>
                   <span className="option-card-desc">{t("import.selectDesc")}</span>
-                </div>
+                </button>
               </div>
-
               {importType === "selected" && (
-                <div className="selection-container">
-                  <div className="selection-header">
-                    <span style={{ fontSize: "11px", fontWeight: "700", textTransform: "uppercase", color: "var(--text-3)" }}>
-                      {t("import.list", { selected: selectedImportBinders.size, total: importPreviewData.binders.length })}
-                    </span>
-                    <div style={{ display: "flex", gap: "8px" }}>
-                      <button 
-                        className="btn-text" 
-                        style={{ fontSize: "11px", background: "none", border: "none", color: "var(--accent-text || var(--accent))", cursor: "pointer" }}
-                        onClick={() => setSelectedImportBinders(new Set(importPreviewData.binders.map(b => b.id)))}
-                      >
-                        {t("common.selectAll")}
-                      </button>
-                      <button 
-                        className="btn-text" 
-                        style={{ fontSize: "11px", background: "none", border: "none", color: "var(--text-3)", cursor: "pointer" }}
-                        onClick={() => setSelectedImportBinders(new Set())}
-                      >
-                        {t("common.deselectAll")}
-                      </button>
-                    </div>
-                  </div>
-                  <div className="selection-list">
-                    {importPreviewData.binders.length === 0 ? (
-                      <div className="selection-empty">{t("import.empty")}</div>
-                    ) : (
-                      importPreviewData.binders.map(b => {
-                        const isChecked = selectedImportBinders.has(b.id);
-                        return (
-                          <div 
-                            key={b.id} 
-                            className="selection-row"
-                            onClick={() => {
-                              const next = new Set(selectedImportBinders);
-                              if (next.has(b.id)) {
-                                next.delete(b.id);
-                              } else {
-                                next.add(b.id);
-                              }
-                              setSelectedImportBinders(next);
-                            }}
-                          >
-                            <div className="selection-row-left">
-                              <input 
-                                type="checkbox" 
-                                checked={isChecked}
-                                onChange={() => {}} // Gestito da onClick
-                                style={{ pointerEvents: "none" }}
-                              />
-                              <span className="selection-row-name">{b.name}</span>
-                            </div>
-                            <span className="selection-row-count">{b.cardsCount} {t("app.cards")}</span>
-                          </div>
-                        );
-                      })
-                    )}
-                  </div>
-                </div>
+                <BinderChecklist
+                  title={t("import.list", { selected: selectedImportBinders.size, total: importPreviewData.binders.length })}
+                  empty={t("import.empty")}
+                  rows={importPreviewData.binders.map((item) => ({ id: item.id, name: item.name, cards: item.cardsCount }))}
+                  selected={selectedImportBinders}
+                  onChange={setSelectedImportBinders}
+                />
               )}
             </div>
 
-            <div className="modal-actions" style={{ marginTop: "12px" }}>
+            <div className="modal-actions">
               <button className="btn btn-secondary" onClick={() => setShowImportPreviewModal(false)}>
                 {t("common.cancel")}
               </button>
-              <button 
-                className="btn btn-primary" 
+              <button
+                className="btn btn-primary"
                 onClick={executeImportBackup}
                 disabled={importType === "selected" && selectedImportBinders.size === 0}
               >
@@ -1843,7 +1714,6 @@ export default function App() {
           </div>
         </div>
       )}
-
 
       {showSearchModal && (
         <SearchModal
@@ -1971,9 +1841,9 @@ export default function App() {
 
       {/* === Confirm Dialog === */}
       {confirmDialog && (
-        <div className="liquid-glass-backdrop" style={{ zIndex: 2000 }} onClick={() => { confirmDialog.resolve(false); setConfirmDialog(null); }}>
-          <div className="liquid-glass-modal compact" role="alertdialog" aria-modal="true" aria-label={t("common.confirm")} onClick={(e) => e.stopPropagation()}>
-            <div className="liquid-glass-header">
+        <div className="glass-backdrop" style={{ zIndex: 2000 }} onClick={() => { confirmDialog.resolve(false); setConfirmDialog(null); }}>
+          <div className="glass-modal compact" role="alertdialog" aria-modal="true" aria-label={t("common.confirm")} onClick={(e) => e.stopPropagation()}>
+            <div className="glass-header">
               <h2>{t("common.confirm")}</h2>
             </div>
             <p style={{ fontSize: "13px", color: "var(--text-2)", lineHeight: "1.5", margin: 0 }}>{confirmDialog.message}</p>
@@ -1987,9 +1857,9 @@ export default function App() {
 
       {/* === Prompt Dialog === */}
       {promptDialog && (
-        <div className="liquid-glass-backdrop" style={{ zIndex: 2000 }} onClick={() => { promptDialog.resolve(null); setPromptDialog(null); }}>
-          <div className="liquid-glass-modal compact" role="dialog" aria-modal="true" aria-label={promptDialog.title} onClick={(e) => e.stopPropagation()}>
-            <div className="liquid-glass-header">
+        <div className="glass-backdrop" style={{ zIndex: 2000 }} onClick={() => { promptDialog.resolve(null); setPromptDialog(null); }}>
+          <div className="glass-modal compact" role="dialog" aria-modal="true" aria-label={promptDialog.title} onClick={(e) => e.stopPropagation()}>
+            <div className="glass-header">
               <h2>{promptDialog.title}</h2>
             </div>
             <input
@@ -2007,7 +1877,7 @@ export default function App() {
             />
             <div className="modal-actions">
               <button className="btn btn-secondary" onClick={() => { promptDialog.resolve(null); setPromptDialog(null); }}>{t("common.cancel")}</button>
-              <button className="btn btn-primary" onClick={(e) => { const input = e.currentTarget.closest(".liquid-glass-modal").querySelector("input"); promptDialog.resolve(input.value); setPromptDialog(null); }}>{t("common.confirm")}</button>
+              <button className="btn btn-primary" onClick={(e) => { const input = e.currentTarget.closest(".glass-modal").querySelector("input"); promptDialog.resolve(input.value); setPromptDialog(null); }}>{t("common.confirm")}</button>
             </div>
           </div>
         </div>

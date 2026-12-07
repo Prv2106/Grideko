@@ -52,6 +52,22 @@ export function computeCoveredCells(total, slots, cols, rows) {
   return covered;
 }
 
+/** The cells a page shows, in order, each with its parsed slot (null when empty); cells under a spanning card are left out. */
+export function pageCells(slots, cols, rows) {
+  const total = cols * rows;
+  const covered = computeCoveredCells(total, slots, cols, rows);
+  const cells = [];
+  for (let index = 0; index < total; index++) {
+    if (!covered[index]) cells.push({ index, info: parseSlotInfo(slots[String(index)]) });
+  }
+  return cells;
+}
+
+/** CSS transform that frames a card image inside its pocket, from the slot's crop layout. */
+export function slotImageTransform(info) {
+  return `scale(${info.scale}) translate(${info.offsetX}%, ${info.offsetY}%) rotate(${info.rotate}deg)`;
+}
+
 /**
  * Moves or swaps two slots, clamping layout spans at their new positions.
  * When source and target are the same object the operation is an in-place swap.
