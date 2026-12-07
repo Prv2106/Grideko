@@ -24,6 +24,18 @@ function dataTransfer() {
 }
 
 describe("Shelf", () => {
+  it("shows the drifting dust only when animations are on", () => {
+    setup();
+    expect(screen.queryByTestId("shelf-dust")).toBeNull();
+  });
+
+  it("renders the dust layer, hidden from screen readers, when animations are on", () => {
+    setup({ animate: true });
+    const dust = screen.getByTestId("shelf-dust");
+    expect(dust.getAttribute("aria-hidden")).toBe("true");
+    expect(dust.children.length).toBe(18);
+  });
+
   it("groups spines under titled shelves, each with its own new-binder slot", () => {
     const handlers = setup();
     const pokemon = screen.getByRole("region", { name: "Pokémon" });

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { IconLibrary, IconPlus, IconSettings } from "./icons.jsx";
 import ActionMenu from "./ActionMenu.jsx";
 import { useEvent } from "../hooks/useEvent.js";
@@ -7,6 +7,11 @@ import { t } from "../i18n/index.js";
 const SPINES_PER_SHELF = 8;
 const BINDER_MIME = "application/x-grideko-binder";
 const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
+
+// Dust in the lamp light: [x % across the cone, size px, duration s, delay s, drift px]. Fixed, so renders are stable.
+const DUST = Array.from({ length: 18 }, (_, i) => [
+  8 + ((i * 37) % 84), 2 + (i % 3), 16 + ((i * 7) % 12), -((i * 5.3) % 24), ((i % 5) - 2) * 14,
+]);
 
 // Spine thickness follows the page count, like a real binder.
 function spineWidth(binder) {
@@ -153,6 +158,25 @@ export default function Shelf({
   onAddShelf, onRenameShelf, onDeleteShelf, onMoveBinder, onOpenLibrary, onOpenSettings, onAbout,
 }) {
   const [opening, setOpening] = useState(null);
+  const shelfRef = useRef(null);
+
+  // Room parallax: the pointer moves a CSS variable on one element, so React never re-renders.
+  useEffect(() => {
+    if (!animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
+    const root = shelfRef.current;
+    let frame = 0;
+    function onMove(event) {
+      if (frame) return;
+      const { clientX, clientY } = event;
+      frame = requestAnimationFrame(() => {
+        root.style.setProperty("--px", (clientX / window.innerWidth - 0.5).toFixed(3));
+        root.style.setProperty("--py", (clientY / window.innerHeight - 0.5).toFixed(3));
+        frame = 0;
+      });
+    }
+    root.addEventListener("pointermove", onMove);
+    return () => { root.removeEventListener("pointermove", onMove); cancelAnimationFrame(frame); };
+  }, [animate]);
 
   function open(binder, event) {
     if (opening) return;
@@ -165,7 +189,18 @@ export default function Shelf({
   }
 
   return (
-    <div className="shelf">
+    <div className="shelf" ref={shelfRef}>
+      <div className="shelf-room" aria-hidden="true" />
+      {animate && (
+        <div className="shelf-dust" aria-hidden="true" data-testid="shelf-dust">
+          {DUST.map(([x, size, duration, delay, drift], index) => (
+            <span
+              key={index}
+              style={{ left: `${x}%`, width: size, height: size, animationDuration: `${duration}s`, animationDelay: `${delay}s`, "--drift": `${drift}px` }}
+            />
+          ))}
+        </div>
+      )}
       <header className="shelf-topbar">
         <button type="button" className="shelf-brand" onClick={onAbout} title={t("app.about")}>
           <img src="/logo-mark.png" alt="" className="brand-mark" />
