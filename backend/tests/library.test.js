@@ -225,6 +225,38 @@ test("adds online cards with their current price, only when the remote image is 
   }
 ));
 
+test("adds an online card the provider has no picture for with a placeholder, keeping link and price until a photo replaces it", () => withContext(
+  {
+    fetchImpl: async (url) => {
+      assert.equal(url, "https://api.tcgdex.net/v2/en/cards/cel25-25", "nothing but the price is fetched");
+      return Response.json({ pricing: { cardmarket: { trend: 12.5 } } });
+    },
+  },
+  async (context) => {
+    const added = await context.json("/api/library/add-online", "POST", {
+      game: "pokemon", externalId: "cel25-25", language: "EN", imageUrl: null, name: "Mew", cardUrl: "https://example.com/mew",
+    });
+    assert.equal(added.status, 201);
+    assert.equal(added.body.lowPrice, 12.5);
+    const placeholder = fs.readFileSync(new URL("../src/data/card-placeholder.png", import.meta.url));
+    const stored = path.join(context.config.mediaDir, path.basename(added.body.imagePath));
+    assert.deepEqual(fs.readFileSync(stored), placeholder);
+
+    const photo = new FormData();
+    photo.append("image", new Blob([Buffer.from(PNG_BASE64, "base64")], { type: "image/png" }), "mew.png");
+    const replaced = await context.request(`/api/library/${added.body.id}/image`, { method: "POST", body: photo });
+    assert.equal(replaced.status, 200);
+    assert.notEqual(replaced.body.imagePath, added.body.imagePath);
+    assert.equal(fs.existsSync(stored), false, "the placeholder copy is removed");
+    assert.equal(replaced.body.cardUrl, "https://example.com/mew");
+    assert.equal(replaced.body.lowPrice, 12.5);
+    assert.equal(replaced.body.externalId, "cel25-25");
+
+    const missing = await context.json("/api/library/add-online", "POST", { game: "pokemon", externalId: "cel25-25", name: "Mew" });
+    assert.equal(missing.status, 400);
+  }
+));
+
 test("local photos are plain cardboard: no link and no price", () => withContext({}, async (context) => {
   const card = await createCard(context);
   assert.equal((await context.json(`/api/library/${card.id}`, "PUT", { cardUrl: "https://example.com/c" })).status, 400);

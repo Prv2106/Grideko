@@ -73,6 +73,16 @@ describe("SearchModal", () => {
     expect(props.onAdd).not.toHaveBeenCalled();
   });
 
+  it("shows a card without picture as a placeholder that can still be added, and names the language used", async () => {
+    const noPicture = { ...card, id: "tcgdex:cel25-25:en", externalId: "cel25-25", name: "Mew", language: "EN", imageUrl: null };
+    const props = setup({ results: [noPicture], notice: "Niente con immagine in Italiano: risultati in Inglese." });
+    expect(screen.getByRole("status").textContent).toBe("Niente con immagine in Italiano: risultati in Inglese.");
+    const placeholder = screen.getByRole("img", { name: "Mew" });
+    expect(placeholder.textContent).toMatch(/Nessuna immagine/);
+    await userEvent.setup().click(placeholder);
+    expect(props.onAdd).toHaveBeenCalledWith(noPicture);
+  });
+
   it("shows loading and error states", () => {
     setup({ results: [], loading: true, error: "Errore di rete" });
     expect(screen.getByText("Errore di rete")).toBeTruthy();

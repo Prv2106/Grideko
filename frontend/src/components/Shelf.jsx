@@ -63,8 +63,10 @@ function OpeningBinder({ binder, libraryById, from, onDone }) {
     return () => { cancelled = true; };
   }, [from, done]);
 
+  // Inert: a picture of the binder, out of reach of the pointer (a hovered pocket would tilt through the
+  // closed cover) and of assistive technology. React 18 needs the attribute as a string.
   return (
-    <div className="shelf-opening-backdrop" aria-hidden="true">
+    <div className="shelf-opening-backdrop" inert="">
       <div ref={dimRef} className="shelf-opening-dim" />
       <div
         ref={rootRef}

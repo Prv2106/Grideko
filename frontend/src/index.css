@@ -1748,6 +1748,18 @@ body.light .glass-search-bar:focus-within { border-color: var(--accent); box-sha
 }
 
 /* Error */
+/* Says the results come from another language than the one chosen. */
+.search-notice {
+  width: fit-content;
+  margin: 0 auto;
+  padding: 8px 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--text-1);
+  font-size: 13px;
+  text-align: center;
+}
 .glass-error {
   font-size: 13px;
   color: var(--danger);
@@ -1840,6 +1852,22 @@ body.light .search-card-image-wrapper {
 
 .search-card-thumb:hover .search-card-image-wrapper img {
   transform: scale(1.06);
+}
+.pocket-photo-hint { margin: var(--space-2) 0 0; font: var(--text-caption); color: var(--text-2); }
+
+/* A result the database has no picture for: it is added with a placeholder the user replaces with a photo. */
+.search-card-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: var(--space-3);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--glass-raised);
+  color: var(--text-2);
+  font: var(--text-caption);
+  text-align: center;
 }
 
 .search-card-overlay {

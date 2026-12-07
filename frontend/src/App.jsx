@@ -105,6 +105,7 @@ export default function App() {
   const [searchResults, setSearchResults] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState("");
+  const [searchNotice, setSearchNotice] = useState("");
   const [downloadingIds, setDownloadingIds] = useState(new Set());
   const [exporting, setExporting] = useState(false);
   const [loadError, setLoadError] = useState(null);
@@ -330,6 +331,7 @@ export default function App() {
 
   useEffect(() => {
     async function onPaste(e) {
+      if (selectedPocket) return; // PocketModal handles it.
       const items = e.clipboardData?.items;
       if (!items) return;
       for (let i = 0; i < items.length; i++) {
@@ -365,21 +367,25 @@ export default function App() {
     }
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
-  }, [upsertCards, clippingsFolderId, editingCard, pushToast]);
+  }, [upsertCards, clippingsFolderId, editingCard, selectedPocket, pushToast]);
 
   const handleSearchOnline = async ({ set = "", number = "" } = {}, overrideQuery) => {
     const query = (overrideQuery ?? searchQuery).trim();
     if (!query && !set) return;
     setSearchLoading(true);
     setSearchError("");
+    setSearchNotice("");
     setSearchResults([]);
     try {
       const payload = await api.searchCards({ game: searchGame, q: query, set, number, lang: searchLanguage });
       setSearchResults(payload.data);
-      if (payload.data.length === 0) {
-        setSearchError(payload.withoutImage > 0
-          ? t("search.withoutImage", { count: payload.withoutImage })
-          : t("search.noResults"));
+      if (payload.data.length === 0) setSearchError(t("search.noResults"));
+      // The backend searched another language because the chosen one had nothing with a picture.
+      if (payload.language !== searchLanguage) {
+        setSearchNotice(t("search.otherLanguage", {
+          requested: t(`lang.${searchLanguage.toUpperCase()}`),
+          found: t(`lang.${payload.language.toUpperCase()}`),
+        }));
       }
     } catch (error) {
       console.error(error);
@@ -1723,6 +1729,7 @@ export default function App() {
           results={searchResults}
           loading={searchLoading}
           error={searchError}
+          notice={searchNotice}
           downloadingIds={downloadingIds}
           addedCardIds={addedCardIds}
           title={pickTarget ? t("pick.searchTitle", { page: pickTarget.pageNum }) : null}

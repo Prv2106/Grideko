@@ -1,4 +1,5 @@
 import express from "express";
+import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { HttpError, assertRequest, wrap } from "../http.js";
@@ -21,6 +22,9 @@ import {
   validateLanguage,
   validatePrice,
 } from "../validation.js";
+
+// Shown for an online card the provider has no picture for, until the user adds a photo of their own.
+const PLACEHOLDER_IMAGE = fs.readFileSync(new URL("../data/card-placeholder.png", import.meta.url));
 
 function assertFolderExists(state, folderId) {
   if (folderId === null || folderId === undefined) return;
@@ -174,17 +178,11 @@ export function createLibraryService({ store, config, fetchImpl = fetch }) {
     res.status(201).json(card);
   }));
 
-  router.post("/library/add-online", wrap(async (req, res) => {
-    const provider = providerFor(req.body.game);
-    const externalId = requireText(req.body.externalId, "externalId", 200);
-    const language = validateLanguage(req.body.language) ?? "-";
-    const imageUrl = validateCardUrl(req.body.imageUrl, "imageUrl");
-    if (!imageUrl) throw new HttpError(400, "imageUrl is required");
+  async function downloadCardImage(provider, imageUrl, game) {
     // Only provider image hosts are fetched: prevents SSRF towards local or private addresses.
     if (!provider.imageHosts.includes(new URL(imageUrl).hostname)) {
-      throw new HttpError(400, `imageUrl host is not allowed for ${req.body.game}`);
+      throw new HttpError(400, `imageUrl host is not allowed for ${game}`);
     }
-
     let response;
     try {
       response = await fetchImpl(imageUrl, {
@@ -201,7 +199,18 @@ export function createLibraryService({ store, config, fetchImpl = fetch }) {
     if (Number(response.headers.get("content-length")) > config.maxImageBytes) throw new HttpError(413, "Image is too large");
     const buffer = Buffer.from(await response.arrayBuffer());
     if (buffer.length > config.maxImageBytes) throw new HttpError(413, "Image is too large");
-    const extension = assertImageBuffer(buffer, mime);
+    return { buffer, extension: assertImageBuffer(buffer, mime) };
+  }
+
+  router.post("/library/add-online", wrap(async (req, res) => {
+    const provider = providerFor(req.body.game);
+    const externalId = requireText(req.body.externalId, "externalId", 200);
+    const language = validateLanguage(req.body.language) ?? "-";
+    assertRequest(req.body.imageUrl !== undefined, "imageUrl is required (null when the provider has no picture)");
+    const imageUrl = validateCardUrl(req.body.imageUrl, "imageUrl");
+    const { buffer, extension } = imageUrl
+      ? await downloadCardImage(provider, imageUrl, req.body.game)
+      : { buffer: PLACEHOLDER_IMAGE, extension: ".png" };
     const filename = `card-${randomUUID()}${extension}`;
     writeBuffer(config.mediaDir, filename, buffer);
     const imagePath = `/media/${filename}`;

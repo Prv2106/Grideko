@@ -18,6 +18,7 @@ export default function SearchModal({
   results,
   loading,
   error,
+  notice,
   downloadingIds,
   addedCardIds,
   onQueryChange,
@@ -141,6 +142,7 @@ export default function SearchModal({
 
         {(formError || setsError) && <div className="glass-error">{formError || setsError}</div>}
         {error && <div className="glass-error">{error}</div>}
+        {notice && <div className="search-notice" role="status">{notice}</div>}
         <div className="search-attribution">{t("search.attribution", { source: current.source })}</div>
 
         <div className="search-results-container">
@@ -163,7 +165,9 @@ export default function SearchModal({
                     title={isAdded ? t("search.alreadyAdded") : isDownloading ? t("search.downloading") : actionLabel(card)}
                   >
                     <div className="search-card-image-wrapper">
-                      <img src={card.imageUrl} alt={card.name} loading="lazy" />
+                      {card.imageUrl
+                        ? <img src={card.imageUrl} alt={card.name} loading="lazy" />
+                        : <div className="search-card-placeholder" role="img" aria-label={card.name}>{t("search.noImage")}</div>}
                       {isDownloading && (
                         <div className="search-card-overlay active">
                           <div className="online-card-spinner" />

@@ -3,6 +3,10 @@ import test from "node:test";
 import { createTestContext } from "./helpers.js";
 import { matchesNumber, normalizeNumber, parseQuery } from "../src/services/search.js";
 
+function jsonResponse(payload, status = 200) {
+  return new Response(JSON.stringify(payload), { status, headers: { "Content-Type": "application/json" } });
+}
+
 function createSearchFetch(counters) {
   return async (url) => {
     if (url.includes("pokedex.json")) {
@@ -39,21 +43,62 @@ async function withContext(fetchImpl, run) {
   }
 }
 
-test("searches TCGdex, maps set metadata and counts cards without images", () => withContext(
+test("searches TCGdex, maps set metadata and keeps cards without images", () => withContext(
   createSearchFetch({ pokedex: 0, sets: 0, cards: 0 }),
   async (context) => {
     const result = await context.request("/api/cards/search?game=pokemon&q=pikachu&lang=en");
     assert.equal(result.status, 200);
-    assert.equal(result.body.data.length, 1);
-    assert.equal(result.body.withoutImage, 1);
+    assert.equal(result.body.language, "en");
+    assert.deepEqual(result.body.data.map((card) => card.externalId), ["base1-58", "base1-59"]);
     assert.equal(result.body.data[0].name, "Pikachu");
     assert.equal(result.body.data[0].set, "Base Set");
     assert.equal(result.body.data[0].imageUrl, "https://assets.tcgdex.net/en/base/base1/58/low.png");
     assert.equal(result.body.data[0].language, "EN");
-    assert.equal(result.body.data[0].externalId, "base1-58");
     assert.equal(result.body.data[0].game, "pokemon");
+    assert.equal(result.body.data[1].imageUrl, null);
   }
 ));
+
+// TCGdex stub whose catalog differs per language: { it: [...cards], en: [...] }; others are empty.
+function languageFetch(catalogs, urls = []) {
+  return async (url) => {
+    urls.push(url);
+    if (url.includes("pokedex.json")) return jsonResponse([]);
+    if (url.endsWith("/sets")) return jsonResponse([{ id: "cel25", name: "Celebrations" }]);
+    const language = url.match(/v2\/([a-z-]+)\/cards/)[1];
+    return jsonResponse(catalogs[language] ?? []);
+  };
+}
+const mew = (image) => ({ id: "cel25-25", localId: "25", name: "Mew", ...(image && { image }) });
+
+test("falls back to another language when the chosen one has no picture, and says which", async () => {
+  const urls = [];
+  await withContext(languageFetch({ it: [mew()], en: [mew()], ja: [mew("https://assets.tcgdex.net/ja/s/cel25/25")] }, urls), async (context) => {
+    const result = await context.request("/api/cards/search?game=pokemon&q=mew&number=25&lang=it");
+    assert.equal(result.body.language, "ja");
+    assert.equal(result.body.data[0].language, "JA");
+    assert.equal(result.body.data[0].imageUrl, "https://assets.tcgdex.net/ja/s/cel25/25/low.png");
+    assert.equal(urls.filter((url) => url.includes("/cards?")).length, 3, "stops at the first language with a picture");
+  });
+});
+
+test("keeps the chosen language when it has pictures, and its image-less cards when no language has one", async () => {
+  await withContext(languageFetch({ it: [mew("https://assets.tcgdex.net/it/swsh/cel25/25")], en: [] }), async (context) => {
+    assert.equal((await context.request("/api/cards/search?game=pokemon&q=mew&lang=it")).body.language, "it");
+  });
+  await withContext(languageFetch({ it: [mew()], en: [mew()] }), async (context) => {
+    const result = await context.request("/api/cards/search?game=pokemon&q=mew&lang=it");
+    assert.equal(result.body.language, "it");
+    assert.deepEqual(result.body.data.map((card) => card.imageUrl), [null]);
+  });
+  await withContext(languageFetch({ en: [mew()] }), async (context) => {
+    const result = await context.request("/api/cards/search?game=pokemon&q=mew&lang=it");
+    assert.equal(result.body.language, "en", "a card without picture beats no card at all");
+  });
+  await withContext(languageFetch({}), async (context) => {
+    assert.deepEqual((await context.request("/api/cards/search?game=pokemon&q=mew&lang=it")).body, { data: [], language: "it" });
+  });
+});
 
 test("validates search parameters", () => withContext(createSearchFetch({ pokedex: 0, sets: 0, cards: 0 }), async (context) => {
   const empty = await context.request("/api/cards/search");
@@ -95,10 +140,6 @@ test("caches repeated searches and set lookups", async () => {
     await context.close();
   }
 });
-
-function jsonResponse(payload, status = 200) {
-  return new Response(JSON.stringify(payload), { status, headers: { "Content-Type": "application/json" } });
-}
 
 test("searches Scryfall and YGOPRODeck and maps no-match statuses to empty results", () => withContext(async (url, options) => {
   assert.match(options.headers["User-Agent"], /^Grideko\//);

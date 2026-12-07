@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api/client.js";
 import { cardPrice, isOnlineCard, isValidHttpUrl, priceLabel, thumbUrl } from "../utils/cards.js";
 import { t } from "../i18n/index.js";
+import { useEvent } from "../hooks/useEvent.js";
 import { parseSlotInfo, slotImageTransform } from "../utils/slots.js";
 
 export default function PocketModal({ pocket, binder, libraryById, onClose, onUpdateSlots, onUploadFile, onCardUpdated, onError }) {
@@ -23,6 +24,36 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
     setLocalCardUrl(currentCard?.cardUrl || "");
     setLocalPrice(currentCard?.lowPrice !== null && currentCard?.lowPrice !== undefined ? String(currentCard.lowPrice) : "");
   }, [currentCard]);
+
+  // A photo, picked or pasted, replaces the picture of the card in the pocket, which keeps its link and price
+  // (a card the database had no picture for arrives with a placeholder); an empty pocket gets a new card.
+  const placePhoto = useEvent(async (file) => {
+    if (!file.type.startsWith("image/")) return;
+    try {
+      if (currentCard) {
+        onCardUpdated(await api.updateCardImage(currentCard.id, file));
+      } else {
+        const card = await onUploadFile(file);
+        onCardUpdated(card);
+        await onUpdateSlots(pocket.pageId, { ...page.slots, [pocket.slotIdx]: card.id });
+      }
+      onClose();
+    } catch (error) {
+      onError?.(t("pocket.uploadFailed", { message: error.message }));
+    }
+  });
+
+  // While this dialog is open, App leaves pasted images to it.
+  useEffect(() => {
+    function onPaste(event) {
+      const file = [...(event.clipboardData?.items ?? [])].find((item) => item.type.startsWith("image/"))?.getAsFile();
+      if (!file) return;
+      event.preventDefault();
+      placePhoto(file);
+    }
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [placePhoto]);
 
   // A reload can remove the page while the dialog is open.
   if (!page) return null;
@@ -73,8 +104,6 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
   const maxC = binder.cols - col;
   const maxR = binder.rows - row;
 
-
-
   async function handleSetSpan(sC, sR) {
     const newSlots = { ...page.slots };
     const currentVal = newSlots[String(pocket.slotIdx)];
@@ -107,25 +136,6 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
       onClose();
     } catch (error) {
       onError?.(t("pocket.removeFailed", { message: error.message }));
-    }
-  }
-
-  async function handleDirectUpload(event) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file || !file.type.startsWith("image/")) return;
-    try {
-      const card = await onUploadFile(file);
-      onCardUpdated(card);
-      const newSlots = { ...page.slots };
-      const currentValue = newSlots[String(pocket.slotIdx)];
-      newSlots[String(pocket.slotIdx)] = currentValue && typeof currentValue === "object"
-        ? { ...currentValue, cardId: card.id }
-        : card.id;
-      await onUpdateSlots(pocket.pageId, newSlots);
-      onClose();
-    } catch (error) {
-      onError?.(t("pocket.uploadFailed", { message: error.message }));
     }
   }
 
@@ -177,7 +187,7 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
                       type="file" 
                       accept="image/*" 
                       style={{ display: "none" }} 
-                      onChange={handleDirectUpload} 
+                      onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) placePhoto(file); }} 
                     />
                     <button className="btn btn-sm" style={{ width: "100%", justifyContent: "center", fontSize: "11px", padding: "5px 12px" }} onClick={() => fileInputRef.current?.click()}>
                       {t("libraryModal.uploadImage")}
@@ -188,6 +198,7 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
                       </button>
                     )}
                   </div>
+                  {currentCard && <p className="pocket-photo-hint">{t("pocket.photoHint")}</p>}
                 </div>
               </div>
 

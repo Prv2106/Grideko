@@ -174,6 +174,47 @@ describe("App", () => {
     }
   });
 
+  it("leaves a pasted image to the open pocket window instead of the clippings folder", async () => {
+    const filled = structuredClone(state);
+    filled.binders[0].pages[0].slots = { 0: "card-1" };
+    const fetchMock = vi.fn(async (url) => {
+      if (url === "/api/library/card-1/image") return jsonResponse({ ...filled.library[0], imagePath: "/media/photo.png" });
+      return jsonResponse(structuredClone(filled));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { container } = render(<App />);
+    await screen.findAllByText("Test Binder");
+    fireEvent.click(container.querySelector(".pocket:not(.empty)"));
+    await screen.findByRole("dialog", { name: "Gestisci tasca" });
+
+    const event = new Event("paste", { cancelable: true });
+    const file = new File(["png"], "image.png", { type: "image/png" });
+    event.clipboardData = { items: [{ type: "image/png", getAsFile: () => file }] };
+    window.dispatchEvent(event);
+    await vi.waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url === "/api/library/card-1/image")).toBe(true));
+    expect(fetchMock.mock.calls.some(([url]) => url === "/api/library/upload" || url === "/api/folders")).toBe(false);
+  });
+
+  it("says when the results come from another language than the one chosen", async () => {
+    const fetchMock = vi.fn(async (url) => {
+      if (url.startsWith("/api/cards/sets")) return jsonResponse({ data: [] });
+      if (url.startsWith("/api/cards/search")) {
+        return jsonResponse({ language: "en", data: [{ id: "tcgdex:cel25-25:en", game: "pokemon", externalId: "cel25-25", name: "Mew", set: "Celebrations", number: "25", language: "EN", imageUrl: null }] });
+      }
+      return jsonResponse(structuredClone(state));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { container } = render(<App />);
+    await screen.findAllByText("Test Binder");
+    fireEvent.click(container.querySelector(".pocket.empty"));
+    fireEvent.click(await screen.findByRole("button", { name: /Cerca online/ }));
+    const dialog = await screen.findByRole("dialog", { name: /Cerca una carta per la tasca/ });
+    fireEvent.change(within(dialog).getByLabelText("Nome della carta"), { target: { value: "mew 25" } });
+    fireEvent.click(within(dialog).getByTitle("Cerca"));
+    expect((await within(dialog).findByRole("status")).textContent).toBe("Niente con immagine in Italiano: risultati in Inglese.");
+    expect(fetchMock.mock.calls.some(([url]) => url.includes("lang=it"))).toBe(true);
+  });
+
   it("localizes the loading screen", () => {
     setLanguage("en");
     vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));

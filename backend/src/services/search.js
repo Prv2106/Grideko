@@ -225,20 +225,29 @@ export function createSearchService({ config, fetchImpl = fetch }) {
     const cached = readSearchCache(cacheKey);
     if (cached) return res.json(cached);
 
-    // Pokémon names are localized per market, so the name is translated first.
-    const name = game === "pokemon" && parsed.name ? await translateSearchQuery(parsed.name, language) : parsed.name;
-    const cards = (await provider.search({ fetchImpl, cache: providerCache }, { name, setId, number: number && normalizeNumber(number) }, language))
-      .filter((card) => !number || matchesNumber(card.number, number));
-    // Cards the database has no picture for cannot be added; they are counted so the UI can say why.
-    const results = cards.filter((card) => card.imageUrl).map((card) => ({
-      ...card,
-      id: `${provider.source}:${card.externalId}:${language}`,
-      game,
-      source: provider.source,
-      language: language.toUpperCase(),
-      cardUrl: null,
-    }));
-    const payload = { data: results, withoutImage: cards.length - results.length };
+    async function searchIn(lang) {
+      // Pokémon names are localized per market, so the name is translated first.
+      const name = game === "pokemon" && parsed.name ? await translateSearchQuery(parsed.name, lang) : parsed.name;
+      const cards = await provider.search({ fetchImpl, cache: providerCache }, { name, setId, number: number && normalizeNumber(number) }, lang);
+      return cards.filter((card) => !number || matchesNumber(card.number, number)).map((card) => ({
+        ...card,
+        id: `${provider.source}:${card.externalId}:${lang}`,
+        game,
+        source: provider.source,
+        language: lang.toUpperCase(),
+        cardUrl: null,
+      }));
+    }
+
+    // When the chosen language finds nothing with a picture, the provider's other languages are tried in
+    // order; the first with a picture wins, else the first with any card. The UI names the language used.
+    // Cards without a picture stay in the results: they are added with a placeholder (library add-online).
+    let payload = { data: await searchIn(language), language };
+    for (const other of provider.languages.filter((code) => code !== language)) {
+      if (payload.data.some((card) => card.imageUrl)) break;
+      const data = await searchIn(other);
+      if (data.some((card) => card.imageUrl) || (payload.data.length === 0 && data.length > 0)) payload = { data, language: other };
+    }
     writeSearchCache(cacheKey, payload);
     res.json(payload);
   }));

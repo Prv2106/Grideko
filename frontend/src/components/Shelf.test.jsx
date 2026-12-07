@@ -114,6 +114,8 @@ describe("Shelf", () => {
       expect(handlers.onOpen).not.toHaveBeenCalled();
       // Page 1 only: nine cells minus the one under the wide card, two of them filled with their thumbnails.
       const page = document.querySelector(".shelf-opening-page");
+      // Out of the pointer's reach: hovering a pocket would tilt its card through the closed cover.
+      expect(document.querySelector(".shelf-opening-backdrop").hasAttribute("inert")).toBe(true);
       expect(document.querySelector(".shelf-opening").style.getPropertyValue("--pocket-color")).toBe("#e8625c");
       expect(page.querySelectorAll(".pocket")).toHaveLength(8);
       expect(page.querySelectorAll(".pocket.empty")).toHaveLength(6);

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { api } from "../api/client.js";
 import PocketModal from "./PocketModal.jsx";
 
 const binder = {
@@ -61,4 +62,46 @@ describe("PocketModal", () => {
     expect(screen.queryByText("Link carta")).toBeNull();
     expect(screen.queryByText(/Prezzo/)).toBeNull();
   });
+
+  it("puts a picked or pasted photo on the card in the pocket, which keeps its link and price", async () => {
+    const replaced = { ...card, imagePath: "/media/photo.png" };
+    const updateCardImage = vi.spyOn(api, "updateCardImage").mockResolvedValue(replaced);
+    try {
+      const props = setup({ 0: card.id });
+      expect(screen.getByText(/link e prezzo restano/)).toBeTruthy();
+      const photo = new File(["png"], "mew.png", { type: "image/png" });
+      fireEvent.change(props.view.container.querySelector("input[type='file']"), { target: { files: [photo] } });
+      await vi.waitFor(() => expect(props.onCardUpdated).toHaveBeenCalledWith(replaced));
+      expect(updateCardImage).toHaveBeenCalledWith(card.id, photo);
+      expect(props.onUploadFile).not.toHaveBeenCalled();
+      expect(props.onUpdateSlots).not.toHaveBeenCalled();
+      expect(props.onClose).toHaveBeenCalled();
+
+      paste(photo);
+      await vi.waitFor(() => expect(updateCardImage).toHaveBeenCalledTimes(2));
+    } finally {
+      updateCardImage.mockRestore();
+    }
+  });
+
+  it("makes a pasted photo a new card in an empty pocket, and ignores pasted text", async () => {
+    const props = setup();
+    const created = { id: "card-2", name: "Foto", imagePath: "/media/photo.png" };
+    props.onUploadFile.mockResolvedValue(created);
+    const text = new Event("paste", { cancelable: true });
+    text.clipboardData = { items: [{ type: "text/plain", getAsFile: () => null }] };
+    window.dispatchEvent(text);
+    expect(text.defaultPrevented).toBe(false);
+    const event = paste(new File(["png"], "photo.png", { type: "image/png" }));
+    expect(event.defaultPrevented).toBe(true);
+    await vi.waitFor(() => expect(props.onUpdateSlots).toHaveBeenCalledWith("page-1", { 0: "card-2" }));
+    expect(props.onCardUpdated).toHaveBeenCalledWith(created);
+  });
 });
+
+function paste(file) {
+  const event = new Event("paste", { cancelable: true });
+  event.clipboardData = { items: [{ type: file.type, getAsFile: () => file }] };
+  window.dispatchEvent(event);
+  return event;
+}
