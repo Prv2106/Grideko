@@ -11,6 +11,9 @@ import LibraryModal from "./components/LibraryModal.jsx";
 import Shelf from "./components/Shelf.jsx";
 import SettingsModal from "./components/SettingsModal.jsx";
 import BinderList from "./components/BinderList.jsx";
+import Ambient from "./components/Ambient.jsx";
+import useLiquidGlass from "./hooks/useLiquidGlass.js";
+import usePointerLight from "./hooks/usePointerLight.js";
 import { useStoredFlag } from "./hooks/useStoredFlag.js";
 import { useEvent } from "./hooks/useEvent.js";
 import { COLOR_PRESETS, POCKET_COLOR_PRESETS } from "./data/color-presets.js";
@@ -468,6 +471,13 @@ export default function App() {
     ? (flipState.direction === 'next' ? flipState.newRightPage : flipState.oldRightPage)
     : rightPage;
 
+  // Liquid glass: the room behind the binder is lit by the open spread, and the panels refract it.
+  usePointerLight();
+  const sidebarGlass = useLiquidGlass(18);
+  const headerGlass = useLiquidGlass(18);
+  const navGlass = useLiquidGlass(20);
+  const ambientUrls = useMemo(() => pageThumbUrls([leftPage, rightPage], libraryById), [leftPage, rightPage, libraryById]);
+
   // Two-phase page turn: mount the turning page paused, decode the incoming
   // thumbnails and let the browser paint, then run the CSS animation. Mounting,
   // rasterizing and decoding on the animation's first frame is what made it stutter.
@@ -799,14 +809,19 @@ export default function App() {
     localStorage.setItem("theme", next);
   }
 
-  // Opening a binder (or coming back from the shelf) fits it to the window; manual zoom changes stick until then.
+  // The open binder always fits the workspace: on opening, and whenever the workspace changes size (side columns
+  // opening or closing, window resizes). A manual zoom sticks until the next of those.
   const openBinderId = showShelf ? null : activeId;
   const openBinderCols = bindersRef.current.find((item) => item.id === openBinderId)?.cols;
   const openBinderRows = bindersRef.current.find((item) => item.id === openBinderId)?.rows;
   useLayoutEffect(() => {
     const body = workspaceBodyRef.current;
     if (!body) return; // No binder view on screen.
-    setZoom(fitZoom(openBinderCols, openBinderRows, body.clientWidth, body.clientHeight));
+    const fit = () => setZoom(fitZoom(openBinderCols, openBinderRows, body.clientWidth, body.clientHeight));
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(body);
+    return () => observer.disconnect();
   }, [openBinderId, openBinderCols, openBinderRows]);
 
   function openBinder(id) {
@@ -1244,8 +1259,9 @@ export default function App() {
         />
       ) : (
         <>
+      <Ambient urls={ambientUrls} color={binder?.color} />
       {/* === Sidebar === */}
-      <div className={"sidebar" + (showLeftSidebar ? "" : " collapsed")}>
+      <div ref={sidebarGlass} className={"sidebar glass" + (showLeftSidebar ? "" : " collapsed")}>
         <div className="sidebar-header">
           <div className="sidebar-logo-container">
             <div className="sidebar-logo" onClick={() => setShowAbout(true)} title={t("app.about")} style={{ cursor: "pointer" }}>
@@ -1305,7 +1321,7 @@ export default function App() {
       <div className="workspace">
         {binder ? (
           <>
-            <div className="workspace-header">
+            <div ref={headerGlass} className="workspace-header glass">
               <div style={{ display: "flex", alignItems: "center" }}>
                 <button className="btn btn-icon shelf-back-btn" onClick={() => setShowShelf(true)} title={t("app.backToShelf")} aria-label={t("app.backToShelf")}>
                   <IconShelf />
@@ -1491,7 +1507,7 @@ export default function App() {
                 </div>
                 {/* Page navigation */}
                 {pages.length > 0 && (
-                  <div className="page-nav">
+                  <div ref={navGlass} className="page-nav glass">
                     <button
                       className="btn btn-icon"
                       disabled={pageIdx <= 0 || flipState.isFlipping}

@@ -12,6 +12,13 @@ globalThis.cancelIdleCallback = (handle) => clearTimeout(handle);
 // jsdom has no media queries; tests run as "no reduced-motion preference".
 window.matchMedia = (query) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} });
 afterEach(() => localStorage.clear());
+// jsdom has no ResizeObserver; tests fire observed resizes through ResizeObserver.instances.
+globalThis.ResizeObserver = class ResizeObserver {
+  static instances = new Set();
+  constructor(callback) { this.callback = callback; }
+  observe(target) { this.target = target; ResizeObserver.instances.add(this); }
+  disconnect() { ResizeObserver.instances.delete(this); }
+};
 // Component tests assert the Italian UI; i18n tests switch language explicitly.
 import { beforeEach } from "vitest";
 import { setLanguage } from "../i18n/index.js";

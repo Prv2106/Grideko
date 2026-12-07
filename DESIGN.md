@@ -1,9 +1,11 @@
 # Grideko — Design direction
 
-**The collector's workbench.** Grideko is where someone lays out the cards they own, page by page, before
-putting them in a real binder. The shelf already sets the world: walnut, paper, a brass plate. The rest of
-the app becomes the desk under that shelf: quiet, warm, material, and out of the way of the cards. The cards
-are the only saturated thing on screen.
+**Liquid glass over the collection.** Grideko is where someone lays out the cards they own, page by page,
+before putting them in a real binder. The shelf sets the world: walnut, paper, a brass plate. When a binder
+is open, the room behind it is lit by the cards on the open spread, hugely blurred and slowly drifting, and
+every panel is liquid glass floating over that room: it refracts the colors at its rim, catches the pointer
+light on its edge, and lets the collection show through. The cards stay the only saturated thing on screen;
+the room is made of them, not of a decorative gradient.
 
 The app is a desktop app (Electron, macOS and Windows). It should feel like a native tool, not a website in a
 window.
@@ -48,7 +50,19 @@ Settings (System / Light / Dark).
 | `--danger` | `#b3261e` | `#f2867b` | Delete, errors |
 | `--success` | `#2f7d4f` | `#7cc79a` | Price up, confirmations |
 
-- One accent: brass. No blue, no purple, no gradients on UI chrome.
+- One accent: brass. No blue, no purple, no decorative gradients on UI chrome.
+- Glass has its own tokens, per theme:
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `--glass-tint` | `rgba(255,252,247,.7)` | `rgba(28,22,16,.6)` | Persistent panels (sidebar, library, toolbar, page nav) |
+| `--glass-tint-strong` | `rgba(253,251,247,.84)` | `rgba(30,24,18,.78)` | Transient surfaces (modals, menus, popovers, toasts) |
+| `--glass-edge` / `--glass-edge-soft` | white / warm hairline | warm white `.34` / `.09` | The rim: top highlight and outline |
+| `--glass-light` / `--glass-sheen` | white | warm white | The pointer light on the rim and inside the glass |
+| `--glass-raised` / `--glass-hover` | white `.5` / warm `.07` | warm white `.07` / `.12` | Inputs, buttons and rows inside glass |
+
+- Inside glass, `--text-3` becomes `--text-2`: over a backdrop that moves, a third grey cannot stay AA.
+  Measured on screenshots of saturated spreads, secondary text stays above 4.7:1 in both themes.
 - Binder covers and pocket colors are user data (`color`, `pocketColor`), and stay as they are.
 - The pocket interior follows the pocket color, not the theme.
 
@@ -61,11 +75,17 @@ A 4 px base: `--space-1` 4, `--space-2` 8, `--space-3` 12, `--space-4` 16, `--sp
 
 - **Radius:** `--radius-s` 4 (inputs, chips), `--radius-m` 8 (buttons, menus, cards in lists), `--radius-l` 12
   (modals, panels). Physical objects (binder, spine, cards) keep their own radii.
-- **Elevation:** three levels and nothing else.
-  - `--shadow-1`: `0 1px 2px rgba(30,20,10,.12)`. Raised inputs and buttons.
-  - `--shadow-2`: `0 4px 12px rgba(30,20,10,.16)`. Menus, popovers, toasts.
-  - `--shadow-3`: `0 16px 40px rgba(20,12,5,.28)`. Modals and the open binder.
-- Surfaces are separated by a 1 px line first, a shadow second. No glows.
+- **Glass radius:** `--radius-glass` 18 for floating panels and modals, 20 for the page-nav pill.
+- **Materials,** from back to front:
+  1. **The room** (`Ambient.jsx`): the open spread's thumbnails, blurred 56 px, over the cover color.
+  2. **Liquid glass** (`.glass` + `useLiquidGlass`): the binder screen's persistent panels, inset 10 px from
+     the window and from each other. Backdrop blur 18 px and saturation, plus an SVG displacement map sized
+     to the panel that bends the backdrop along a 22 px rim (`utils/lens.js`). A 1.5 px rim catches the
+     pointer light (`usePointerLight`).
+  3. **Frosted glass:** modals, menus, popovers and toasts. The same material without refraction and with
+     more tint, over a backdrop dimmed and blurred 6 px.
+- **Shadows:** `--shadow-1/2/3` for objects that are not glass (the binder, cards, badges). Glass carries its
+  own soft shadow (`--glass-shadow`). No glows.
 
 ## 5. Iconography
 
@@ -94,16 +114,18 @@ The only animation tool is CSS (transitions, keyframes and `linear()` springs). 
 - Press: icon buttons and chips go to `scale(.94)` on `:active` and come back with the spring.
 - Lists of cards rise in with a short stagger (18 ms a card, capped at 18 cards).
 - Only `transform` and `opacity` are animated.
-- Nothing loops forever, except a spinner shown while work is running and the shelf dust (a chosen ambient
-  effect, off with reduced motion or the Animations setting).
+- Nothing loops forever, except a spinner shown while work is running and the two ambient effects the user
+  chose: the shelf dust and the drifting room. Both stop with reduced motion or the Animations setting.
 - `prefers-reduced-motion: reduce` and the "Animations" setting both turn movement into a short fade or
   nothing.
 - Signature moments, all physical, none on the UI chrome:
   - taking a binder off the shelf and opening it; the page turn stays as it is;
   - dust drifting in the shelf's lamp light, with the room shifting slightly under the pointer;
   - a holographic foil on filled pockets: the light and a thin rainbow sheen follow the pointer and the
-    card tilts a few degrees, like turning a real foil card under a lamp. It is the one gradient allowed,
-    because it sits on the card, not on the interface.
+    card tilts a few degrees, like turning a real foil card under a lamp;
+  - the room behind the open binder: the spread's own cards drift slowly (46–70 s, alternate) and turning the
+    page cross-fades the room to the new spread's colors in 1.6 s;
+  - the glass rims catch a light that follows the pointer.
 
 ## 7. Do and don't
 
@@ -116,7 +138,8 @@ The only animation tool is CSS (transitions, keyframes and `linear()` springs). 
   longer lists.
 
 **Don't**
-- No gradient blobs, dot grids, glows or pulsing elements. Dust lives only in the shelf's lamp light.
+- No decorative gradients, dot grids, glows or pulsing elements. The only gradients are physical: the room
+  (made of the cards), the foil, the glass rim and the shelf's lamp light with its dust.
 - No uppercase labels with wide tracking (except the engraved plates and spines).
 - No "Powered by" footer inside the app; credits live in About.
 - No disabled pill that only says something is off; hide the value or show an action.
@@ -132,3 +155,4 @@ The only animation tool is CSS (transitions, keyframes and `linear()` springs). 
 | Shortcuts | ⌘ | Ctrl |
 | Corners | Radii as above | The same radii (Windows 11 uses rounded corners too) |
 | Background color | `backgroundColor` follows `nativeTheme` | The same |
+| Glass refraction | SVG filters inside `backdrop-filter` are Chromium-only, which Electron is on both systems (ADR 0007) | The same |

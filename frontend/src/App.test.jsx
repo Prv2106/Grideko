@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import App from "./App.jsx";
 import { setLanguage } from "./i18n/index.js";
 
@@ -56,6 +56,18 @@ describe("App", () => {
     await screen.findAllByText("Test Binder");
     expect(container.querySelector(".app.no-motion")).toBeTruthy();
     localStorage.removeItem("grideko.animations");
+  });
+
+  it("refits the binder when the workspace changes size", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(state)));
+    const { container } = render(<App />);
+    await screen.findAllByText("Test Binder");
+    const body = container.querySelector(".workspace-body");
+    expect(body.style.getPropertyValue("--zoom")).toBe("0.4"); // jsdom lays nothing out: the minimum zoom.
+    Object.defineProperty(body, "clientWidth", { configurable: true, value: 1600 });
+    Object.defineProperty(body, "clientHeight", { configurable: true, value: 1000 });
+    act(() => [...ResizeObserver.instances].filter((o) => o.target === body).forEach((o) => o.callback([])));
+    expect(Number(body.style.getPropertyValue("--zoom"))).toBeGreaterThan(1);
   });
 
   it("loads state and renders the binder workspace", async () => {

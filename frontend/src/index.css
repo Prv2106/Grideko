@@ -51,9 +51,34 @@
   --spring: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%, 1.017 19.4%, 1.067, 1.099 24.3%, 1.108 26%, 1.104, 1.091 30.6%, 1.041 35.4%, 1.008 39.5%, 0.993 43.3%, 0.99 47.4%, 0.998 55.7%, 1.002 64.2%, 1);
   --transition: var(--dur-fast) var(--ease-out);
   --focus-ring: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--accent);
+
+  /* Liquid glass */
+  --radius-glass: 18px;
+  --glass-tint: rgba(28, 22, 16, 0.6);
+  --glass-tint-strong: rgba(30, 24, 18, 0.78);
+  --glass-edge: rgba(255, 244, 228, 0.34);
+  --glass-edge-soft: rgba(255, 244, 228, 0.09);
+  --glass-light: rgba(255, 246, 232, 0.85);
+  --glass-sheen: rgba(255, 246, 232, 0.07);
+  --glass-shadow: 0 12px 36px rgba(0, 0, 0, 0.38);
+  --ambient-veil: rgba(12, 9, 6, 0.66);
+  --ambient-wash: rgba(12, 9, 6, 0.3);
+  --glass-raised: rgba(255, 244, 228, 0.07);
+  --glass-hover: rgba(255, 244, 228, 0.12);
 }
 body.light {
   color-scheme: light;
+  --glass-tint: rgba(255, 252, 247, 0.7);
+  --glass-tint-strong: rgba(253, 251, 247, 0.84);
+  --glass-edge: rgba(255, 255, 255, 0.95);
+  --glass-edge-soft: rgba(70, 48, 24, 0.1);
+  --glass-light: rgba(255, 255, 255, 1);
+  --glass-sheen: rgba(255, 255, 255, 0.22);
+  --glass-shadow: 0 12px 36px rgba(60, 40, 20, 0.16);
+  --ambient-veil: rgba(246, 241, 233, 0.6);
+  --ambient-wash: rgba(246, 241, 233, 0.32);
+  --glass-raised: rgba(255, 255, 255, 0.5);
+  --glass-hover: rgba(70, 48, 24, 0.07);
   --bg-app: #f3efe8;
   --bg-surface: #fbf9f5;
   --bg-raised: #ffffff;
@@ -114,8 +139,6 @@ input, select { font-family: inherit; }
 
 .sidebar {
   width: 260px;
-  background: var(--bg-surface);
-  border-right: 1px solid var(--line);
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
@@ -344,8 +367,6 @@ input, select { font-family: inherit; }
 /* ===== Card Library Panel ===== */
 .library-panel {
   width: 240px;
-  background: var(--bg-surface);
-  border-left: 1px solid var(--line);
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
@@ -796,9 +817,8 @@ input, select { font-family: inherit; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid var(--line);
-  background: var(--bg-surface);
   flex-shrink: 0;
+  margin-bottom: 0;
   transition: background var(--transition), border-color var(--transition);
   position: relative;
   z-index: 20;
@@ -1153,10 +1173,6 @@ input[role="switch"]:checked::after { transform: translateX(12px); }
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-1);
-  background: var(--bg-surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-l);
-  box-shadow: var(--shadow-1);
   margin-top: var(--space-4);
 }
 .page-nav-label { font: var(--text-label); color: var(--text-2); font-variant-numeric: tabular-nums; }
@@ -1237,7 +1253,6 @@ input[role="switch"]:checked::after { transform: translateX(12px); }
   justify-content: space-between;
   align-items: center;
   flex-shrink: 0;
-  background: var(--bg-surface);
   transition: background var(--transition), border-color var(--transition);
 }
 
@@ -3403,4 +3418,107 @@ body.light .option-card.active {
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+/* ===== Liquid glass (DESIGN.md §6) ===== */
+
+/* The binder screen floats on the room: panels are glass cards inset from the window edges. */
+.app:not(.shelf-mode) { padding: 10px; gap: 10px; }
+.app:not(.shelf-mode) .workspace { gap: 0; }
+
+/* Persistent panels refract what moves behind them (useLiquidGlass sets --glass-refract). */
+.glass {
+  position: relative;
+  isolation: isolate;
+  background: var(--glass-tint);
+  backdrop-filter: blur(18px) saturate(1.8) var(--glass-refract,);
+  border-radius: var(--radius-glass);
+  box-shadow: inset 0 1px 0 var(--glass-edge), inset 0 0 0 1px var(--glass-edge-soft), var(--glass-shadow);
+}
+/* The rim: a 1.5px ring, brighter where the pointer light falls on it. */
+.glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 1.5px;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(160px circle at var(--lx, -999px) var(--ly, -999px), var(--glass-light), transparent 70%),
+    linear-gradient(150deg, var(--glass-edge), transparent 26%, transparent 74%, var(--glass-edge-soft));
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+/* A faint sheen inside the glass under the pointer, behind the panel's content. */
+.glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(380px circle at var(--lx, -999px) var(--ly, -999px), var(--glass-sheen), transparent 65%);
+}
+.page-nav.glass { border-radius: 20px; }
+/* Inside glass, raised things (inputs, buttons, the selected row) are glass too: tinted, not opaque. Captions
+   use the secondary text: over a moving backdrop a third grey cannot stay AA. */
+.glass, :is(.liquid-glass-modal, .modal, .header-popover, .action-menu-list) {
+  --bg-raised: var(--glass-raised);
+  --bg-hover: var(--glass-hover);
+}
+.glass { --text-3: var(--text-2); }
+
+/* Transient surfaces are frosted glass: same material, no refraction, more tint for reading. */
+:is(.liquid-glass-modal, .modal, .header-popover, .action-menu-list, .toast) {
+  background: var(--glass-tint-strong);
+  backdrop-filter: blur(28px) saturate(1.8);
+  border-color: var(--glass-edge-soft);
+  box-shadow: inset 0 1px 0 var(--glass-edge), var(--glass-shadow);
+}
+:is(.liquid-glass-modal, .modal) { border-radius: var(--radius-glass); }
+:is(.liquid-glass-backdrop, .modal-backdrop) {
+  background: rgba(10, 6, 2, 0.4);
+  backdrop-filter: blur(6px) saturate(1.2);
+}
+
+/* The room: the open spread's cards, hugely blurred, drifting; the cover color is the base light. */
+.ambient {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(70% 60% at 50% 42%, color-mix(in srgb, var(--ambient-color, var(--accent)) 34%, transparent), transparent 75%),
+    var(--bg-app);
+}
+.ambient-layer { position: absolute; inset: 0; animation: ambientIn 1.6s var(--ease-out) both; }
+.ambient-layer img {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--size);
+  aspect-ratio: 5 / 7;
+  object-fit: cover;
+  border-radius: 12%;
+  filter: blur(56px) saturate(1.3);
+  opacity: 0.55;
+  animation: ambientDrift var(--period) ease-in-out infinite alternate;
+  will-change: transform;
+}
+/* A vignette and a wash keep text on the glass readable whatever the cards' colors. */
+.ambient::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 90% at 50% 45%, transparent 35%, var(--ambient-veil) 100%), var(--ambient-wash);
+}
+@keyframes ambientIn { from { opacity: 0; } }
+@keyframes ambientDrift {
+  from { transform: translate3d(-5%, -4%, 0) rotate(var(--tilt)) scale(1); }
+  to { transform: translate3d(6%, 5%, 0) rotate(calc(var(--tilt) * -1)) scale(1.14); }
+}
+.app.no-motion .ambient-layer img { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .ambient-layer img { animation: none; }
 }

@@ -2,6 +2,7 @@ import { memo, useMemo, useRef, useState } from "react";
 import LibraryCard from "./LibraryCard.jsx";
 import { IconChevL, IconChevR, IconGlobe, IconLibrary, IconSearch, IconUpload } from "./icons.jsx";
 import { formatEuro, sumCardPrices } from "../utils/cards.js";
+import useLiquidGlass from "../hooks/useLiquidGlass.js";
 import { t } from "../i18n/index.js";
 import { filterLibrary } from "../utils/sort.js";
 import { FolderOptions, SortSelect } from "./LibraryControls.jsx";
@@ -30,12 +31,13 @@ function LibrarySidebar({
 }) {
   const [query, setQuery] = useState("");
   const fileRef = useRef(null);
+  const glass = useLiquidGlass(18);
   const cards = useMemo(() => filterLibrary(library, { folder, query, sort }), [library, folder, query, sort]);
   const totalValue = useMemo(() => (pricingActive ? sumCardPrices(library) : 0), [library, pricingActive]);
   const filteredValue = useMemo(() => (pricingActive ? sumCardPrices(cards) : 0), [cards, pricingActive]);
 
   return (
-    <div className={"library-panel" + (collapsed ? " collapsed" : "")}>
+    <div ref={glass} className={"library-panel glass" + (collapsed ? " collapsed" : "")}>
       <div className="library-header">
         <div className="library-header-container">
           <div className="library-title-container">
