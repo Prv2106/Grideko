@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import LibraryCard from "./LibraryCard.jsx";
 import { FolderOptions, SortSelect } from "./LibraryControls.jsx";
-import { IconFolder, IconFolderOpen, IconGlobe, IconLibrary, IconPlus } from "./icons.jsx";
+import { IconEdit, IconFolder, IconFolderOpen, IconGlobe, IconLibrary, IconPlus, IconTrash } from "./icons.jsx";
 import { formatEuro, sumCardPrices } from "../utils/cards.js";
 import { filterLibrary } from "../utils/sort.js";
 import { t } from "../i18n/index.js";
@@ -105,8 +105,8 @@ export default function LibraryModal({
                   </button>
                   {!picking && (
                     <div className="folder-actions">
-                      <button type="button" onClick={() => onRenameFolder(item)} title={t("common.rename")} aria-label={t("libraryModal.renameFolder", { name: item.name })}>✏️</button>
-                      <button type="button" onClick={() => onDeleteFolder(item.id)} title={t("libraryModal.deleteFolder")} aria-label={t("card.delete", { name: item.name })}>🗑️</button>
+                      <button type="button" onClick={() => onRenameFolder(item)} title={t("common.rename")} aria-label={t("libraryModal.renameFolder", { name: item.name })}><IconEdit /></button>
+                      <button type="button" onClick={() => onDeleteFolder(item.id)} title={t("libraryModal.deleteFolder")} aria-label={t("card.delete", { name: item.name })}><IconTrash /></button>
                     </div>
                   )}
                 </div>
@@ -219,7 +219,6 @@ export default function LibraryModal({
               </div>
               {cards.length === 0 && (
                 <div className="library-modal-empty">
-                  <div style={{ fontSize: "24px", marginBottom: "8px" }}>📂</div>
                   <div style={{ fontSize: "13px" }}>{t("libraryModal.empty")}</div>
                   <div style={{ fontSize: "11px", marginTop: "4px" }}>
                     {t(picking ? "libraryModal.emptyPick" : "libraryModal.emptyManage")}

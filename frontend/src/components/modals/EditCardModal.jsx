@@ -75,7 +75,7 @@ export default function EditCardModal({
             hidden 
             onChange={onImageSelect} 
           />
-          <div style={{ fontSize: "10px", color: "var(--text-3)", textAlign: "center", marginBottom: "8px" }}>
+          <div style={{ fontSize: "11px", color: "var(--text-3)", textAlign: "center", marginBottom: "8px" }}>
             {t("cardEdit.aspectHint")}
           </div>
           <button

@@ -94,7 +94,8 @@ The only animation tool is CSS (transitions, keyframes and `linear()` springs). 
 - Press: icon buttons and chips go to `scale(.94)` on `:active` and come back with the spring.
 - Lists of cards rise in with a short stagger (18 ms a card, capped at 18 cards).
 - Only `transform` and `opacity` are animated.
-- Nothing loops forever, except a spinner shown while work is running.
+- Nothing loops forever, except a spinner shown while work is running and the shelf dust (a chosen ambient
+  effect, off with reduced motion or the Animations setting).
 - `prefers-reduced-motion: reduce` and the "Animations" setting both turn movement into a short fade or
   nothing.
 - Signature moments, all physical, none on the UI chrome:

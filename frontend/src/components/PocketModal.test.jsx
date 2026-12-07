@@ -49,6 +49,13 @@ describe("PocketModal", () => {
     expect(screen.getByDisplayValue("https://example.com/pikachu")).toBeTruthy();
   });
 
+  it("names every layout slider for screen readers", () => {
+    setup({ 0: card.id });
+    for (const name of [/^Zoom/, /^Orizzontale/, /^Verticale/, /^Rotazione/]) {
+      expect(screen.getByRole("slider", { name })).toBeTruthy();
+    }
+  });
+
   it("has no link or price fields for a local photo", () => {
     setup({ 0: card.id }, { id: card.id, name: "Foto", imagePath: card.imagePath });
     expect(screen.queryByText("Link carta")).toBeNull();

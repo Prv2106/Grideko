@@ -293,11 +293,11 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
                       style={{ display: "none" }} 
                       onChange={handleDirectUpload} 
                     />
-                    <button className="btn btn-sm btn-primary" style={{ width: "100%", justifyContent: "center", fontSize: "11px", padding: "5px 12px" }} onClick={() => fileInputRef.current?.click()}>
+                    <button className="btn btn-sm" style={{ width: "100%", justifyContent: "center", fontSize: "11px", padding: "5px 12px" }} onClick={() => fileInputRef.current?.click()}>
                       {t("libraryModal.uploadImage")}
                     </button>
                     {currentCard && (
-                      <button className="btn btn-sm btn-danger" style={{ width: "100%", justifyContent: "center", fontSize: "11px", padding: "5px 12px", background: "color-mix(in srgb, var(--danger) 15%, transparent)", borderColor: "var(--danger)", color: "var(--danger)" }} onClick={handleRemove}>
+                      <button className="btn btn-sm btn-danger" style={{ width: "100%", justifyContent: "center", fontSize: "11px", padding: "5px 12px", background: "color-mix(in srgb, var(--danger) 8%, transparent)", borderColor: "var(--danger)", color: "var(--danger)" }} onClick={handleRemove}>
                         {t("pocket.removeCard")}
                       </button>
                     )}
@@ -317,7 +317,7 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
                           type="button" 
                           className={"grid-preset" + (spanC === 1 && spanR === 1 ? " active" : "")}
                           onClick={() => handleSetSpan(1, 1)}
-                          style={{ flex: 1, fontSize: "10px", padding: "6px 4px", textAlign: "center" }}
+                          style={{ flex: 1, fontSize: "11px", padding: "6px 4px", textAlign: "center" }}
                         >
                           {t("pocket.span1x1")}
                         </button>
@@ -327,7 +327,7 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
                           className={"grid-preset" + (spanC === 2 && spanR === 1 ? " active" : "")}
                           onClick={() => handleSetSpan(2, 1)}
                           title={maxC < 2 ? t("pocket.noRoomRight") : ""}
-                          style={{ flex: 1, fontSize: "10px", padding: "6px 4px", textAlign: "center" }}
+                          style={{ flex: 1, fontSize: "11px", padding: "6px 4px", textAlign: "center" }}
                         >
                           {t("pocket.span2x1")}
                         </button>
@@ -337,7 +337,7 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
                           className={"grid-preset" + (spanC === 1 && spanR === 2 ? " active" : "")}
                           onClick={() => handleSetSpan(1, 2)}
                           title={maxR < 2 ? t("pocket.noRoomBelow") : ""}
-                          style={{ flex: 1, fontSize: "10px", padding: "6px 4px", textAlign: "center" }}
+                          style={{ flex: 1, fontSize: "11px", padding: "6px 4px", textAlign: "center" }}
                         >
                           {t("pocket.span1x2")}
                         </button>
@@ -347,7 +347,7 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
                           className={"grid-preset" + (spanC === 2 && spanR === 2 ? " active" : "")}
                           onClick={() => handleSetSpan(2, 2)}
                           title={maxC < 2 || maxR < 2 ? t("pocket.noRoom") : ""}
-                          style={{ flex: 1, fontSize: "10px", padding: "6px 4px", textAlign: "center" }}
+                          style={{ flex: 1, fontSize: "11px", padding: "6px 4px", textAlign: "center" }}
                         >
                           {t("pocket.span2x2")}
                         </button>
@@ -359,7 +359,7 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px", gap: "8px" }}>
                         <button 
                           type="button" 
-                          className="btn btn-sm btn-primary" 
+                          className="btn btn-sm" 
                           style={{ fontSize: "11px", padding: "5px 10px", flex: 1, justifyContent: "center" }}
                           onClick={() => setShowCropper(true)}
                         >
@@ -381,7 +381,8 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
                             <span>{t("pocket.zoom", { value: Math.round(localScale * 100) })}</span>
                           </div>
                           <input 
-                            type="range" 
+                            type="range"
+                            aria-label={t("pocket.zoom", { value: Math.round(localScale * 100) })} 
                             min="1" 
                             max="3" 
                             step="0.05" 
@@ -396,7 +397,8 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
                             <span>{t("pocket.moveX", { value: Math.round(localOffsetX) })}</span>
                           </div>
                           <input 
-                            type="range" 
+                            type="range"
+                            aria-label={t("pocket.moveX", { value: Math.round(localOffsetX) })} 
                             min="-100" 
                             max="100" 
                             step="1" 
@@ -411,7 +413,8 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
                             <span>{t("pocket.moveY", { value: Math.round(localOffsetY) })}</span>
                           </div>
                           <input 
-                            type="range" 
+                            type="range"
+                            aria-label={t("pocket.moveY", { value: Math.round(localOffsetY) })} 
                             min="-100" 
                             max="100" 
                             step="1" 
@@ -426,7 +429,8 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
                             <span>{t("pocket.rotation", { value: Math.round(localRotate) })}</span>
                           </div>
                           <input 
-                            type="range" 
+                            type="range"
+                            aria-label={t("pocket.rotation", { value: Math.round(localRotate) })} 
                             min="-180" 
                             max="180" 
                             step="1" 
@@ -487,14 +491,14 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
                             />
                             <button 
                               type="submit" 
-                              className="btn btn-sm btn-primary"
+                              className="btn btn-sm"
                               style={{ padding: "6px 12px", fontSize: "11px", display: "flex", alignItems: "center", justifyContent: "center", minWidth: "100px" }}
                               disabled={isSavingLink}
                             >
                               {isSavingLink ? t("crop.saving") : t("pocket.saveData")}
                             </button>
                           </div>
-                          <div style={{ fontSize: "10px", color: "var(--text-3)", marginTop: "4px" }}>
+                          <div style={{ fontSize: "11px", color: "var(--text-3)", marginTop: "4px" }}>
                             {t("price.hint")} {t("price.editable")}
                           </div>
                         </div>
@@ -514,7 +518,6 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
                   </>
                 ) : (
                   <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", minHeight: "220px", color: "var(--text-3)", textAlign: "center", padding: "24px", background: "var(--bg-raised)", borderRadius: "var(--radius-m)", border: "1px solid var(--line)" }}>
-                    <div style={{ fontSize: "28px", marginBottom: "10px" }}>📷</div>
                     <div style={{ fontSize: "12px", fontWeight: "500", lineHeight: "1.5" }}>
                       {t("pocket.emptyHint")}
                     </div>

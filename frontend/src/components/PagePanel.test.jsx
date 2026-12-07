@@ -39,6 +39,17 @@ function renderPanel(overrides = {}) {
 }
 
 describe("PagePanel", () => {
+  it("opens filled and empty pockets from the keyboard", () => {
+    const { onPocketClick } = renderPanel();
+    const filled = screen.getByRole("button", { name: "Pikachu" });
+    const empty = screen.getAllByRole("button", { name: "Tasca vuota" });
+    expect(empty).toHaveLength(3);
+    // A native button turns Enter and Space into a click, which bubbles to the pocket handler.
+    fireEvent.click(filled);
+    fireEvent.click(empty[0]);
+    expect(onPocketClick.mock.calls.map(([, index, hasCard]) => [index, hasCard])).toEqual([[0, true], [1, false]]);
+  });
+
   it("moves the foil sheen with the pointer on filled pockets only", () => {
     const { container } = renderPanel();
     const [filled, empty] = container.querySelectorAll(".pocket");

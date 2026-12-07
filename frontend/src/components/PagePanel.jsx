@@ -97,11 +97,11 @@ function PagePanel({
                 background: "color-mix(in srgb, var(--accent) 15%, transparent)",
                 border: "1px solid color-mix(in srgb, var(--accent) 30%, transparent)",
                 color: "var(--accent)",
-                fontSize: "9px",
+                fontSize: "11px",
                 fontWeight: "600",
-                padding: "2px 6px",
+                padding: "2px 8px",
                 borderRadius: "12px",
-                letterSpacing: "0.5px",
+                fontVariantNumeric: "tabular-nums",
               }}
             >
               {t("page.value", { value: formatEuro(pageValue) })}
@@ -162,6 +162,8 @@ function PagePanel({
                 onPocketDoubleClick(card);
               }}
             >
+              {/* Keyboard and screen-reader entry point; its click bubbles to the pocket's onClick. */}
+              <button type="button" className="pocket-hit" aria-label={card ? card.name : t("pocket.empty")} />
               {card && (
                 <>
                   <img
