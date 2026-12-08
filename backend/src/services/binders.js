@@ -109,12 +109,14 @@ export function createBindersService({ store }) {
     res.json(binder);
   }));
 
+  // The client names the copy, in the user's language.
   router.post("/binders/:id/duplicate", wrap((req, res) => {
+    const name = requireText(req.body.name, "name");
     const duplicate = store.update((state) => {
       const source = findBinder(state, req.params.id);
       const copy = structuredClone(source);
       copy.id = randomUUID();
-      copy.name = `${source.name} (copia)`;
+      copy.name = name;
       copy.pages = copy.pages.map((page) => ({ ...page, id: randomUUID() }));
       state.binders.push(copy);
       return copy;

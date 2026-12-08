@@ -11,6 +11,7 @@ import LibraryModal from "./components/LibraryModal.jsx";
 import Shelf from "./components/Shelf.jsx";
 import BinderChecklist from "./components/BinderChecklist.jsx";
 import SettingsModal from "./components/SettingsModal.jsx";
+import FeedbackModal from "./components/FeedbackModal.jsx";
 import BinderList from "./components/BinderList.jsx";
 import Ambient from "./components/Ambient.jsx";
 import useGlass from "./hooks/useGlass.js";
@@ -34,7 +35,7 @@ import {
   IconUpload,
   IconZoom,
 } from "./components/icons.jsx";
-import { parseSlotInfo } from "./utils/slots.js";
+import { parseSlotInfo, spreadOf } from "./utils/slots.js";
 import { piano } from "./utils/piano.js";
 import { buildBinderPdf } from "./utils/pdf.js";
 import { uploadFolderId } from "./utils/sort.js";
@@ -67,6 +68,7 @@ export default function App() {
   const [shelves, setShelves] = useState([]);
   const [showSettings, setShowSettings] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
+  const [showFeedback, setShowFeedback] = useState(false);
   const [pdfState, setPdfState] = useState({
     isGenerating: false,
     progress: 0,
@@ -235,7 +237,7 @@ export default function App() {
     showShelf,
     anyModalOpen: Boolean(
       showSearchModal || showLibraryModal || pickTarget || selectedPocket || editingCard || showModal ||
-      showAbout || showExportModal || showImportPreviewModal || showSettings
+      showAbout || showExportModal || showImportPreviewModal || showSettings || showFeedback
     ),
     confirmDialog,
     promptDialog,
@@ -331,7 +333,7 @@ export default function App() {
 
   useEffect(() => {
     async function onPaste(e) {
-      if (selectedPocket) return; // PocketModal handles it.
+      if (selectedPocket || showFeedback) return; // PocketModal or FeedbackModal handles it.
       const items = e.clipboardData?.items;
       if (!items) return;
       for (let i = 0; i < items.length; i++) {
@@ -367,7 +369,7 @@ export default function App() {
     }
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
-  }, [upsertCards, clippingsFolderId, editingCard, selectedPocket, pushToast]);
+  }, [upsertCards, clippingsFolderId, editingCard, selectedPocket, showFeedback, pushToast]);
 
   const handleSearchOnline = async ({ set = "", number = "" } = {}, overrideQuery) => {
     const query = (overrideQuery ?? searchQuery).trim();
@@ -410,7 +412,8 @@ export default function App() {
         game: onlineCard.game,
         externalId: onlineCard.externalId,
         language: onlineCard.language,
-        imageUrl: onlineCard.imageUrl,
+        // The large picture: the saved image is what the PDF prints (grids use generated thumbnails).
+        imageUrl: onlineCard.highImageUrl ?? onlineCard.imageUrl,
         name: onlineCard.name,
         cardUrl: cardSearchUrl(onlineCard),
         folderId: resolveUploadFolder(),
@@ -656,7 +659,7 @@ export default function App() {
 
   async function handleDuplicateBinder(binder) {
     try {
-      const duplicate = await api.duplicateBinder(binder.id);
+      const duplicate = await api.duplicateBinder(binder.id, t("binders.copyName", { name: binder.name }));
       setBinders((previous) => [...previous, duplicate]);
       setActiveId(duplicate.id);
       setPageIdx(0);
@@ -673,7 +676,7 @@ export default function App() {
       const created = await api.createShelf(name);
       setShelves((previous) => [...previous, created]);
     } catch (error) {
-      pushToast(t("err.createShelf", { message: error.message }), "error");
+      pushToast(error.status === 409 ? t("err.shelfExists") : t("err.createShelf", { message: error.message }), "error");
     }
   }
 
@@ -684,7 +687,7 @@ export default function App() {
       const renamed = await api.renameShelf(shelf.id, name);
       setShelves((previous) => previous.map((item) => (item.id === renamed.id ? renamed : item)));
     } catch (error) {
-      pushToast(t("err.renameShelf", { message: error.message }), "error");
+      pushToast(error.status === 409 ? t("err.shelfExists") : t("err.renameShelf", { message: error.message }), "error");
     }
   }
 
@@ -747,7 +750,7 @@ export default function App() {
       const blob = await api.exportBackup(
         exportType === "selected" ? [...selectedExportBinders] : null
       );
-      downloadBlob(blob, `tcg_binder_backup_${new Date().toISOString().slice(0, 10)}.zip`);
+      downloadBlob(blob, `Grideko-backup-${new Date().toISOString().slice(0, 10)}.zip`);
       setShowExportModal(false);
     } catch (error) {
       pushToast(t("err.exportBackup", { message: error.message }), "error");
@@ -854,7 +857,7 @@ export default function App() {
     try {
       const updated = await api.addPage(binder.id);
       setBinders((previous) => previous.map((item) => (item.id === binder.id ? updated : item)));
-      setPageIdx(Math.floor(updated.pages.length / 2));
+      setPageIdx(spreadOf(updated.pages.length - 1));
     } catch (error) {
       pushToast(t("err.addPage", { message: error.message }), "error");
     }
@@ -879,7 +882,7 @@ export default function App() {
         { binderId: currentBinder.id, page: pageToDelete, originalIndex },
       ]);
       setBinders((previous) => previous.map((item) => (item.id === currentBinder.id ? updated : item)));
-      setPageIdx(0);
+      setPageIdx(spreadOf(Math.min(originalIndex, updated.pages.length - 1)));
     } catch (error) {
       pushToast(t("err.deletePage", { message: error.message }), "error");
     }
@@ -895,7 +898,7 @@ export default function App() {
       const updated = await api.restorePage(activeBinder.id, entry.page, entry.originalIndex);
       setBinders((previous) => previous.map((item) => (item.id === activeBinder.id ? updated : item)));
       setDeletedPagesStack((previous) => previous.filter((_, index) => index !== indexToRestore));
-      setPageIdx(Math.floor(entry.originalIndex / 2));
+      setPageIdx(spreadOf(entry.originalIndex));
     } catch (error) {
       pushToast(t("err.restorePage", { message: error.message }), "error");
     }
@@ -981,7 +984,7 @@ export default function App() {
       setFolders((previous) => [...previous, folder]);
       pushToast(t("toast.folderCreated"), "success");
     } catch (e) {
-      pushToast(t("err.createFolder", { message: e.message }), "error");
+      pushToast(e.status === 409 ? t("err.folderExists") : t("err.createFolder", { message: e.message }), "error");
     }
   };
 
@@ -993,7 +996,7 @@ export default function App() {
       setFolders((previous) => previous.map((item) => (item.id === renamed.id ? renamed : item)));
       pushToast(t("toast.folderRenamed"), "success");
     } catch (e) {
-      pushToast(t("err.renameFolder", { message: e.message }), "error");
+      pushToast(e.status === 409 ? t("err.folderExists") : t("err.renameFolder", { message: e.message }), "error");
     }
   };
 
@@ -1273,6 +1276,7 @@ export default function App() {
           onOpenLibrary={() => setShowLibraryModal(true)}
           onOpenSettings={() => setShowSettings(true)}
           onAbout={() => setShowAbout(true)}
+          onFeedback={() => setShowFeedback(true)}
         />
       ) : (
         <>
@@ -1339,12 +1343,12 @@ export default function App() {
         {binder ? (
           <>
             <div ref={headerGlass} className="workspace-header glass">
-              <div style={{ display: "flex", alignItems: "center" }}>
+              <div style={{ display: "flex", alignItems: "center", minWidth: 0 }}>
                 <button className="btn btn-icon shelf-back-btn" onClick={() => setShowShelf(true)} title={t("app.backToShelf")} aria-label={t("app.backToShelf")}>
                   <IconShelf />
                 </button>
-                <span className="workspace-title">{binder.name}</span>
-                <span className="workspace-meta">{t("app.binderMeta", { cols: binder.cols, rows: binder.rows, pages: pages.length })}</span>
+                <span className="workspace-title" title={binder.name}>{binder.name}</span>
+                <span className="workspace-meta">{t("app.binderMeta", { cols: binder.cols, rows: binder.rows, count: pages.length })}</span>
                 {deletedPagesStack.some(item => item.binderId === binder.id) && (
                   <button 
                     className="btn btn-icon" 
@@ -1607,8 +1611,11 @@ export default function App() {
           recentlyDeleted={recentlyDeleted}
           onRestore={handleRestoreBinder}
           onPermanentDelete={handlePermanentlyDeleteBinder}
+          onFeedback={() => { setShowSettings(false); setShowFeedback(true); }}
         />
       )}
+
+      {showFeedback && <FeedbackModal onClose={() => setShowFeedback(false)} />}
 
       {/* === Modal === */}
       {showModal && <CreateModal onClose={() => setShowModal(false)} onCreate={handleCreateBinder} />}

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { assertRequest, wrap } from "../http.js";
-import { providerFor } from "../providers.js";
+import { matchesNumber, normalizeNumber, providerFor } from "../providers.js";
 import { EXTRA_TRANSLATIONS, FALLBACK_TRANSLATIONS } from "../data/fallback-translations.js";
 
 const SEARCH_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -47,21 +47,21 @@ const NUMBER_TOKEN = /^(#\w+|\w*\d\w*\/\w+|\d+)$/;
 
 /** Splits free text such as "charizard 4/102" into a name and a card number. */
 export function parseQuery(text) {
-  const words = text.trim().split(/\s+/).filter(Boolean);
+  // Typing slips such as "025//025" or "025 / 025" still read as a card number.
+  const words = text.trim().replace(/\s*[/\\]+\s*/g, "/").split(/\s+/).filter(Boolean);
   const number = words.length > 0 && NUMBER_TOKEN.test(words.at(-1)) ? words.pop() : "";
   return { name: words.join(" "), number };
 }
 
-/** Comparable card number: lower case, no "#", no "/total", no leading zeros. */
-export function normalizeNumber(value) {
-  return value.toLowerCase().replace(/^#/, "").split("/")[0].replace(/(^|\D)0+(?=\d)/g, "$1");
-}
+const comparable = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
-/** "4" matches "4", "004", "CC004" and "LOB-004"; "cc4" matches only "CC004". */
-export function matchesNumber(cardNumber, wanted) {
-  const card = normalizeNumber(cardNumber);
-  const target = normalizeNumber(wanted);
-  return card === target || card.replace(/^\D+/, "") === target;
+/** 0 = same name, 1 = name starts with the query, 2 = contains it, 3 = only some words match. */
+export function nameRank(cardName, query) {
+  const card = comparable(cardName);
+  const wanted = comparable(query);
+  if (card === wanted) return 0;
+  if (card.startsWith(wanted)) return 1;
+  return card.includes(wanted) ? 2 : 3;
 }
 
 function writeFileAtomic(filePath, contents) {
@@ -74,6 +74,27 @@ function writeFileAtomic(filePath, contents) {
  * Card search service over the public card providers (TCGdex, Scryfall,
  * YGOPRODeck). Results and Pokémon name translations are cached in memory.
  */
+// PokeAPI's species names: every generation, with Japanese and both Chinese scripts.
+const POKEMON_NAMES_URL = "https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv/pokemon_species_names.csv";
+const NAME_LANGUAGES = { 9: "en", 11: "ja", 12: "zh-cn", 4: "zh-tw" };
+
+/** Parses pokemon_species_names.csv into { "mew": { en: "Mew", ja: "ミュウ", "zh-cn": "梦幻", "zh-tw": "夢幻" } }. */
+export function parsePokemonNames(csv) {
+  const bySpecies = new Map();
+  for (const line of csv.split("\n").slice(1)) {
+    const match = /^(\d+),(\d+),(?:"((?:[^"]|"")*)"|([^,]*)),/.exec(line);
+    if (!match || !NAME_LANGUAGES[match[2]]) continue;
+    const names = bySpecies.get(match[1]) ?? {};
+    names[NAME_LANGUAGES[match[2]]] = (match[3]?.replace(/""/g, '"') ?? match[4]).trim();
+    bySpecies.set(match[1], names);
+  }
+  const translations = {};
+  for (const names of bySpecies.values()) {
+    if (names.en) translations[names.en.toLowerCase()] = names;
+  }
+  return translations;
+}
+
 export function createSearchService({ config, fetchImpl = fetch }) {
   const router = express.Router();
   const providerCache = new Map();
@@ -93,23 +114,11 @@ export function createSearchService({ config, fetchImpl = fetch }) {
 
       let remote = {};
       try {
-        const response = await fetchImpl(
-          "https://raw.githubusercontent.com/fanzeyi/pokemon.json/master/pokedex.json",
-          { signal: AbortSignal.timeout(12000) }
-        );
+        const response = await fetchImpl(POKEMON_NAMES_URL, { signal: AbortSignal.timeout(12000) });
         if (!response.ok) throw new Error(`status ${response.status}`);
-        const pokedex = await response.json();
-        for (const item of pokedex) {
-          const english = item?.name?.english;
-          if (!english) continue;
-          remote[english.toLowerCase()] = {
-            en: english,
-            ja: item.name.japanese || english,
-            "zh-cn": item.name.chinese || english,
-          };
-        }
+        remote = parsePokemonNames(await response.text());
       } catch (error) {
-        console.warn("[Translations] Remote pokedex unavailable, using bundled seed:", error.message);
+        console.warn("[Translations] Remote Pokémon names unavailable, using bundled seed:", error.message);
       }
 
       const data = { ...FALLBACK_TRANSLATIONS, ...remote, ...EXTRA_TRANSLATIONS };
@@ -164,15 +173,12 @@ export function createSearchService({ config, fetchImpl = fetch }) {
     let result = query;
     if (bestMatch) {
       const entry = translations[bestMatch];
-      const translated = language === "ja"
-        ? entry.ja
-        : language === "zh-cn"
-          ? entry["zh-cn"]
-          : entry.en;
+      // TCGdex's Italian catalog uses English names; the offline seed has no Traditional Chinese names.
+      const translated = entry[language] ?? entry.en;
       const rebuilt = [...words];
       rebuilt.splice(start, end - start + 1, translated);
       result = rebuilt.join(" ");
-      if (language === "ja" || language === "zh-cn") {
+      if (["ja", "zh-cn", "zh-tw"].includes(language)) {
         result = result.replace(/\s+(ex|v|vmax|vstar|gx)\b/gi, "$1");
       }
     }
@@ -229,7 +235,11 @@ export function createSearchService({ config, fetchImpl = fetch }) {
       // Pokémon names are localized per market, so the name is translated first.
       const name = game === "pokemon" && parsed.name ? await translateSearchQuery(parsed.name, lang) : parsed.name;
       const cards = await provider.search({ fetchImpl, cache: providerCache }, { name, setId, number: number && normalizeNumber(number) }, lang);
-      return cards.filter((card) => !number || matchesNumber(card.number, number)).map((card) => ({
+      // Providers match single words ("sol ring" finds "Searing Soloist"): the closest names go first,
+      // and among equal names the cards with a picture.
+      const rank = (card) => (name ? nameRank(card.name, name) * 2 : 0) + (card.imageUrl ? 0 : 1);
+      const ranked = cards.toSorted((a, b) => rank(a) - rank(b));
+      return ranked.filter((card) => !number || matchesNumber(card.number, number, card.setTotal)).map(({ setTotal, ...card }) => ({
         ...card,
         id: `${provider.source}:${card.externalId}:${lang}`,
         game,

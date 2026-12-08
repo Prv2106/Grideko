@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { priceHint, isValidHttpUrl, priceLabel, thumbUrl } from "../utils/cards.js";
+import { priceHint, isOnlineCard, isValidHttpUrl, priceLabel, thumbUrl } from "../utils/cards.js";
 import { t } from "../i18n/index.js";
 
 /**
@@ -17,6 +17,8 @@ function LibraryCard({ card, pricingActive, folderName, selected, onPick, onTogg
     else if (isValidHttpUrl(card.cardUrl)) window.open(card.cardUrl, "_blank", "noopener,noreferrer");
   }
 
+  // Picking a card or opening its link also works from the keyboard.
+  const actionable = Boolean(onPick) || isValidHttpUrl(card.cardUrl);
   const className = ["card-thumb", selected && "selected", onPick && "pickable", card.cardUrl && !onPick && "linked"]
     .filter(Boolean)
     .join(" ");
@@ -28,6 +30,13 @@ function LibraryCard({ card, pricingActive, folderName, selected, onPick, onTogg
       onDragStart={onDragStart ? (event) => onDragStart(event, card.id) : undefined}
       onClick={handleClick}
       title={onPick ? t("card.putInPocket", { name: card.name }) : undefined}
+      role={actionable ? "button" : undefined}
+      tabIndex={actionable ? 0 : undefined}
+      onKeyDown={actionable ? (event) => {
+        if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
+        event.preventDefault();
+        handleClick();
+      } : undefined}
     >
       <img src={thumbUrl(card)} alt={card.name} loading="lazy" decoding="async" />
       <div className="card-thumb-name">{card.name}</div>
@@ -60,8 +69,9 @@ function LibraryCard({ card, pricingActive, folderName, selected, onPick, onTogg
         </button>
       </div>
 
-      {pricingActive && <div className="card-thumb-price-badge" title={priceHint(card)}>{priceLabel(card)}</div>}
-      {pricingActive && card.language && card.language !== "-" && (
+      {/* Local photos have no price or language source: no badges. */}
+      {pricingActive && isOnlineCard(card) && <div className="card-thumb-price-badge" title={priceHint(card)}>{priceLabel(card)}</div>}
+      {pricingActive && isOnlineCard(card) && card.language && card.language !== "-" && (
         <div className="card-thumb-lang-badge">{card.language}</div>
       )}
     </div>

@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import os from "node:os";
 import path from "node:path";
+import fs from "node:fs";
 
 const backendRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
@@ -34,11 +35,16 @@ export function createConfig(overrides = {}) {
     mediaDir: path.join(dataDir, "media"),
     dbFile: path.join(dataDir, "binders.json"),
     undoFile: path.join(dataDir, "binders.json.undo"),
-    translationsFile: path.join(dataDir, "pokemon_translations.json"),
+    translationsFile: path.join(dataDir, "pokemon-names-v2.json"),
     frontendDir: path.join(backendRoot, "..", "frontend", "dist"),
     port,
     // Injected by the desktop shell (Electron nativeImage); null in the headless dev server.
     thumbnailer: overrides.thumbnailer ?? null,
+    // Injected by the desktop shell: decodes any image and re-encodes it as a fresh JPEG; null without Electron.
+    imageShrinker: overrides.imageShrinker ?? null,
+    appVersion: JSON.parse(fs.readFileSync(path.join(backendRoot, "..", "package.json"), "utf8")).version,
+    // The feedback relay (relay/): the only place that knows the developer's address.
+    feedbackUrl: overrides.feedbackUrl ?? "https://grideko-feedback.grideko-feedback-7k2.workers.dev/feedback",
     maxImageBytes: 10 * 1024 * 1024,
     maxJsonBytes: 25 * 1024 * 1024,
     maxBackupBytes: 300 * 1024 * 1024,

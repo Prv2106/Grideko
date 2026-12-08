@@ -252,6 +252,24 @@ describe("App", () => {
     expect(container.querySelector(".shelf")).toBeTruthy();
   });
 
+  it("explains a duplicate shelf name in the interface language", async () => {
+    localStorage.clear();
+    localStorage.setItem("grideko.animations", "false");
+    vi.stubGlobal("fetch", vi.fn(async (url, options = {}) => (
+      url === "/api/shelves" && options.method === "POST"
+        ? jsonResponse({ error: "A shelf with this name already exists" }, 409)
+        : jsonResponse(structuredClone(state))
+    )));
+    render(<App />);
+    await screen.findByTitle('Apri "Test Binder"');
+    fireEvent.click(screen.getByRole("button", { name: "Ripiano" }));
+    const prompt = await screen.findByRole("dialog");
+    fireEvent.change(within(prompt).getByRole("textbox"), { target: { value: "pokémon" } });
+    fireEvent.click(within(prompt).getByRole("button", { name: "Conferma" }));
+    // Regression: the toast showed the backend's English message in the Italian interface.
+    expect(await screen.findByText("Esiste già un ripiano con questo nome.")).toBeTruthy();
+  });
+
   it("remembers the shelf and animation settings", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(structuredClone(state))));
     render(<App />);
@@ -263,6 +281,31 @@ describe("App", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Animazioni" }));
     expect(localStorage.getItem("grideko.shelfOnStart")).toBe("true");
     expect(localStorage.getItem("grideko.animations")).toBe("false");
+  });
+
+  it("opens the feedback window from the shelf and from Settings, and keeps pasted images out of the library", async () => {
+    localStorage.clear();
+    localStorage.setItem("grideko.animations", "false");
+    const fetchMock = vi.fn(async () => jsonResponse(structuredClone(state)));
+    vi.stubGlobal("fetch", fetchMock);
+    URL.createObjectURL = vi.fn(() => "blob:shot");
+    URL.revokeObjectURL = vi.fn();
+    render(<App />);
+    await screen.findByTitle('Apri "Test Binder"');
+    fireEvent.click(screen.getByRole("button", { name: "Feedback" }));
+    const dialog = screen.getByRole("dialog", { name: "Aiutaci a migliorare Grideko" });
+    const event = new Event("paste", { bubbles: true, cancelable: true });
+    const file = new File(["png"], "shot.png", { type: "image/png" });
+    event.clipboardData = { items: [{ type: "image/png", getAsFile: () => file }] };
+    window.dispatchEvent(event);
+    await within(dialog).findByAltText("Screenshot 1");
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/library/"))).toBe(false);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Chiudi" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Impostazioni" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Impostazioni" })).getByRole("button", { name: "Aiutaci a migliorare Grideko" }));
+    expect(screen.queryByRole("dialog", { name: "Impostazioni" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Aiutaci a migliorare Grideko" })).toBeTruthy();
   });
 
   it("moves a binder to another shelf from the sidebar menu", async () => {

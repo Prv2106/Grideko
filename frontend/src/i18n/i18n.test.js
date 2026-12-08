@@ -30,6 +30,18 @@ describe("i18n", () => {
     expect(seen).toEqual(["en"]);
   });
 
+  it("uses the singular form for a count of one", () => {
+    setLanguage("it");
+    // Regression: the shelf read "3×4 · 1 pagine".
+    expect(t("app.binderMeta", { cols: 3, rows: 4, count: 1 })).toBe("3×4 · 1 pagina");
+    expect(t("app.binderMeta", { cols: 3, rows: 4, count: 2 })).toBe("3×4 · 2 pagine");
+    expect(t("prices.updated", { count: 1 })).toBe("1 prezzo aggiornato");
+    expect(t("library.cardCount", { count: 0 })).toBe("0 carte");
+    for (const key of Object.keys(LANGUAGES.it.strings).filter((name) => name.endsWith("One"))) {
+      expect(LANGUAGES.it.strings, key).toHaveProperty(key.slice(0, -3));
+    }
+  });
+
   it("fails loudly on a missing key or an unknown language", () => {
     expect(() => t("no.such.key")).toThrow(/Missing it translation/);
     expect(() => setLanguage("xx")).toThrow(/Unsupported UI language/);

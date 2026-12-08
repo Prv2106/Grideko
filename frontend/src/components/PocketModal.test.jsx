@@ -61,6 +61,19 @@ describe("PocketModal", () => {
     setup({ 0: card.id }, { id: card.id, name: "Foto", imagePath: card.imagePath });
     expect(screen.queryByText("Link carta")).toBeNull();
     expect(screen.queryByText(/Prezzo/)).toBeNull();
+    // Regression: the hint promised a link and price that local photos never have.
+    expect(screen.queryByText(/link e prezzo/)).toBeNull();
+    expect(screen.getByText(/prende il posto dell'immagine/)).toBeTruthy();
+  });
+
+  it("disables formats that would cover other cards", () => {
+    // Regression: "2×2" over full pockets hid the three cards below it.
+    const props = setup({ 0: card.id, 3: "other" });
+    expect(screen.getByRole("button", { name: /2×2/ }).disabled).toBe(true);
+    expect(screen.getByRole("button", { name: /2×2/ }).title).toMatch(/Spazio insufficiente/);
+    expect(screen.getByRole("button", { name: /2×1/ }).disabled).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: /2×1/ }));
+    expect(props.onUpdateSlots).toHaveBeenCalledWith("page-1", { 0: expect.objectContaining({ cardId: card.id, spanC: 2, spanR: 1 }), 3: "other" });
   });
 
   it("puts a picked or pasted photo on the card in the pocket, which keeps its link and price", async () => {

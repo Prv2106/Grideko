@@ -1,0 +1,20 @@
+# Cloudflare Worker that forwards Grideko feedback by email (see README.md).
+name = "grideko-feedback"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+# Served at https://grideko-feedback.<subdomain>.workers.dev; no extra preview URLs per version.
+workers_dev = true
+preview_urls = false
+
+[vars]
+# Without a domain of your own, Resend sends from its shared address, and only to your Resend account's email.
+FEEDBACK_FROM = "Grideko Feedback <onboarding@resend.dev>"
+
+# At most 5 reports a minute from one address (Cloudflare allows a period of 10 or 60 seconds).
+[[ratelimits]]
+name = "FEEDBACK_LIMITER"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 5
+  period = 60

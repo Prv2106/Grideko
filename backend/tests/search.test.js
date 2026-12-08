@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createTestContext } from "./helpers.js";
-import { matchesNumber, normalizeNumber, parseQuery } from "../src/services/search.js";
+import { nameRank, parsePokemonNames, parseQuery } from "../src/services/search.js";
+import { matchesNumber, normalizeNumber, spacer } from "../src/providers.js";
 
 function jsonResponse(payload, status = 200) {
   return new Response(JSON.stringify(payload), { status, headers: { "Content-Type": "application/json" } });
@@ -9,7 +10,7 @@ function jsonResponse(payload, status = 200) {
 
 function createSearchFetch(counters) {
   return async (url) => {
-    if (url.includes("pokedex.json")) {
+    if (url.includes("pokemon_species_names.csv")) {
       counters.pokedex += 1;
       return new Response(JSON.stringify([]), { status: 200, headers: { "Content-Type": "application/json" } });
     }
@@ -63,7 +64,7 @@ test("searches TCGdex, maps set metadata and keeps cards without images", () => 
 function languageFetch(catalogs, urls = []) {
   return async (url) => {
     urls.push(url);
-    if (url.includes("pokedex.json")) return jsonResponse([]);
+    if (url.includes("pokemon_species_names.csv")) return jsonResponse([]);
     if (url.endsWith("/sets")) return jsonResponse([{ id: "cel25", name: "Celebrations" }]);
     const language = url.match(/v2\/([a-z-]+)\/cards/)[1];
     return jsonResponse(catalogs[language] ?? []);
@@ -110,7 +111,7 @@ test("validates search parameters", () => withContext(createSearchFetch({ pokede
 }));
 
 test("returns 502 when TCGdex is unavailable", () => withContext(async (url) => {
-  if (url.includes("pokedex.json")) return new Response("[]", { status: 200 });
+  if (url.includes("pokemon_species_names.csv")) return new Response("[]", { status: 200 });
   return new Response("upstream down", { status: 500 });
 }, async (context) => {
   const result = await context.request("/api/cards/search?game=pokemon&q=pikachu&lang=en");
@@ -118,7 +119,7 @@ test("returns 502 when TCGdex is unavailable", () => withContext(async (url) => 
 }));
 
 test("returns 502 when the TCGdex request throws", () => withContext(async (url) => {
-  if (url.includes("pokedex.json")) return new Response("[]", { status: 200 });
+  if (url.includes("pokemon_species_names.csv")) return new Response("[]", { status: 200 });
   throw new Error("network down");
 }, async (context) => {
   const result = await context.request("/api/cards/search?game=pokemon&q=pikachu&lang=en");
@@ -164,7 +165,7 @@ test("searches Scryfall and YGOPRODeck and maps no-match statuses to empty resul
   assert.equal(mtg.status, 200);
   assert.equal(mtg.body.data[0].externalId, "mtg-1");
   assert.equal(mtg.body.data[0].set, "Alpha");
-  const ygo = await context.request("/api/cards/search?game=yugioh&q=magician&lang=it");
+  const ygo = await context.request("/api/cards/search?game=yugioh&q=magician&lang=en");
   assert.equal(ygo.body.data[0].externalId, "46986414");
   assert.equal(ygo.body.data[0].number, "LOB-005");
   assert.deepEqual((await context.request("/api/cards/search?game=mtg&q=nothing&lang=en")).body.data, []);
@@ -177,6 +178,9 @@ test("parses a card number typed after the name", () => {
   assert.deepEqual(parseQuery("pikachu 058"), { name: "pikachu", number: "058" });
   assert.deepEqual(parseQuery("Porygon2"), { name: "Porygon2", number: "" });
   assert.deepEqual(parseQuery("Lightning Bolt"), { name: "Lightning Bolt", number: "" });
+  for (const typed of ["mew 025//025", "mew 025 / 025", "mew 025\\025"]) {
+    assert.deepEqual(parseQuery(typed), { name: "mew", number: "025/025" }, typed);
+  }
 });
 
 test("matches card numbers across provider formats", () => {
@@ -184,24 +188,42 @@ test("matches card numbers across provider formats", () => {
   assert.equal(matchesNumber("4", "4/102"), true);
   assert.equal(matchesNumber("CC002", "2"), true);
   assert.equal(matchesNumber("LOB-005", "5"), true);
+  assert.equal(matchesNumber("CT13-EN003", "3"), true);
+  assert.equal(matchesNumber("CT13-EN003", "13"), false);
   assert.equal(matchesNumber("14", "4"), false);
   assert.equal(matchesNumber("CC004", "cc2"), false);
+  // Regression: "5" matched the subset number "SBC1-ENA05".
+  assert.equal(matchesNumber("SBC1-ENA05", "5"), false);
+  assert.equal(matchesNumber("SBC1-ENA05", "a5"), true);
+  assert.equal(matchesNumber("LOB-EN005", "5"), true);
+  // Regression: the total after the slash was ignored, so "4/102" also found #4 of every other set.
+  assert.equal(matchesNumber("4", "4/102", 102), true);
+  assert.equal(matchesNumber("4", "4/102", 25), false);
+  assert.equal(matchesNumber("4", "4/102", undefined), true);
 });
 
 test("filters TCGdex by exact set and by number", async () => {
   const urls = [];
   await withContext(async (url) => {
     urls.push(url);
-    if (url.includes("pokedex.json")) return jsonResponse([]);
-    if (url.endsWith("/sets")) return jsonResponse([{ id: "base1", name: "Base Set" }]);
+    if (url.includes("pokemon_species_names.csv")) return jsonResponse([]);
+    if (url.endsWith("/sets")) {
+      return jsonResponse([
+        { id: "base1", name: "Base Set", cardCount: { official: 102 } },
+        { id: "dp1", name: "Diamond & Pearl", cardCount: { official: 130 } },
+      ]);
+    }
     return jsonResponse([
+      { id: "dp1-4", localId: "4", name: "Charizard" },
       { id: "base1-4", localId: "4", name: "Charizard", image: "https://assets.tcgdex.net/en/base/base1/4" },
       { id: "base1-14", localId: "14", name: "Raichu", image: "https://assets.tcgdex.net/en/base/base1/14" },
     ]);
   }, async (context) => {
     const bySet = await context.request("/api/cards/search?game=pokemon&set=base1&number=4&lang=en");
     assert.equal(bySet.status, 200);
-    assert.deepEqual(bySet.body.data.map((card) => card.externalId), ["base1-4"]);
+    // Among equal names the card with a picture comes first.
+    assert.deepEqual(bySet.body.data.map((card) => card.externalId), ["base1-4", "dp1-4"]);
+    assert.equal(bySet.body.data[0].setTotal, undefined);
     assert.ok(urls.some((url) => url.includes("set.id=eq%3Abase1") && !url.includes("name=")));
     const typed = await context.request(`/api/cards/search?game=pokemon&q=${encodeURIComponent("charizard 4/102")}&lang=en`);
     assert.deepEqual(typed.body.data.map((card) => card.externalId), ["base1-4"]);
@@ -232,6 +254,9 @@ test("passes set and number filters to Scryfall and YGOPRODeck", async () => {
     const ygo = await context.request(`/api/cards/search?game=yugioh&set=${encodeURIComponent("Starter Deck: Yugi")}&lang=en`);
     assert.equal(ygo.body.data[0].number, "SDY-006");
     assert.ok(urls.some((url) => url.includes("cardset=Starter Deck: Yugi") && !url.includes("fname")));
+    // Without a set, the number picks the printing: "dark magician 6" is SDY-006, not the first printing.
+    const typed = await context.request("/api/cards/search?game=yugioh&q=dark%20magician%206&lang=en");
+    assert.deepEqual(typed.body.data.map((card) => card.number), ["SDY-006"]);
   });
 });
 
@@ -254,4 +279,78 @@ test("lists sets per game, cached, and maps outages to 502", async () => {
     const invalid = await context.request("/api/cards/sets?game=pokemon&lang=xx");
     assert.equal(invalid.status, 400);
   });
+});
+
+const NAMES_CSV = [
+  "pokemon_species_id,local_language_id,name,genus",
+  "151,4,夢幻,新種寶可夢",
+  "151,9,Mew,New Species Pokémon",
+  "151,11,ミュウ,しんしゅポケモン",
+  "151,12,梦幻,新种宝可梦",
+  "151,8,Mew,Pokémon Novaspecie",
+  '83,9,"Farfetch\'d, the duck",Wild Duck Pokémon',
+].join("\n");
+
+test("reads Pokémon names in English, Japanese and both Chinese scripts", () => {
+  const names = parsePokemonNames(NAMES_CSV);
+  assert.deepEqual(names.mew, { en: "Mew", ja: "ミュウ", "zh-cn": "梦幻", "zh-tw": "夢幻" });
+  assert.equal(names["farfetch'd, the duck"].en, "Farfetch'd, the duck");
+});
+
+test("searches Traditional Chinese with the Traditional name", async () => {
+  const urls = [];
+  const fetchImpl = async (url) => {
+    urls.push(url);
+    if (url.includes("pokemon_species_names.csv")) return new Response(NAMES_CSV);
+    if (url.includes("/sets")) return jsonResponse([{ id: "S8a", name: "25週年" }]);
+    return jsonResponse([{ id: "S8a-002", localId: "002", name: "夢幻", image: "https://assets.tcgdex.net/zh-tw/S/S8a/002" }]);
+  };
+  await withContext(fetchImpl, async (context) => {
+    const result = await context.request("/api/cards/search?game=pokemon&q=mew&lang=zh-tw");
+    assert.equal(result.status, 200);
+    assert.equal(result.body.language, "zh-tw");
+    assert.equal(result.body.data[0].language, "ZH-TW");
+  });
+  assert.ok(urls.some((url) => url.includes("/v2/zh-tw/cards?name=%E5%A4%A2%E5%B9%BB")), urls.join("\n"));
+});
+
+test("does not search Simplified Chinese: TCGdex has almost no cards there", () => withContext(createSearchFetch({ pokedex: 0, sets: 0, cards: 0 }), async (context) => {
+  const result = await context.request("/api/cards/search?game=pokemon&q=pikachu&lang=zh-cn");
+  assert.equal(result.status, 400);
+}));
+
+test("searches Yu-Gi-Oh! in English only: other languages would show English pictures", () => withContext(createSearchFetch({ pokedex: 0, sets: 0, cards: 0 }), async (context) => {
+  for (const lang of ["it", "fr", "de"]) {
+    assert.equal((await context.request(`/api/cards/search?game=yugioh&q=mago&lang=${lang}`)).status, 400);
+  }
+}));
+
+test("ranks the closest names first", () => {
+  assert.equal(nameRank("Sol Ring", "sol ring"), 0);
+  assert.equal(nameRank("Éclair", "eclair"), 0);
+  assert.equal(nameRank("Sol Ring Token", "sol ring"), 1);
+  assert.equal(nameRank("Emeritus of Conflict // Lightning Bolt", "lightning bolt"), 2);
+  assert.equal(nameRank("Searing Soloist", "sol ring"), 3);
+});
+
+test("puts the exact name before partial word matches", () => withContext(async (url) => {
+  if (url.includes("scryfall.com")) {
+    return jsonResponse({ data: ["Searing Soloist", "Sol Ring", "Sol Ring Token"].map((name, index) => ({
+      id: `mtg-${index}`, name, collector_number: String(index), set_name: "Set",
+    })) });
+  }
+  throw new Error(`Unexpected URL: ${url}`);
+}, async (context) => {
+  const result = await context.request("/api/cards/search?game=mtg&q=sol%20ring&lang=en");
+  assert.deepEqual(result.body.data.map((card) => card.name), ["Sol Ring", "Sol Ring Token", "Searing Soloist"]);
+}));
+
+test("spaces calls to a rate-limited API", async () => {
+  const turn = spacer(40);
+  const started = Date.now();
+  const times = [];
+  await Promise.all([0, 1, 2].map(async () => { await turn(); times.push(Date.now() - started); }));
+  times.sort((a, b) => a - b);
+  assert.ok(times[0] < 20, `first call waits: ${times}`);
+  assert.ok(times[1] >= 35 && times[2] >= 75, `calls too close: ${times}`);
 });

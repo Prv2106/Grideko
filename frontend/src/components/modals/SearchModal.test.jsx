@@ -54,7 +54,8 @@ describe("SearchModal", () => {
     await user.selectOptions(screen.getByTitle("Gioco"), "mtg");
     expect(props.onGameChange).toHaveBeenCalledWith("mtg", "it");
     await user.selectOptions(screen.getByTitle("Gioco"), "yugioh");
-    expect(props.onGameChange).toHaveBeenLastCalledWith("yugioh", "it");
+    // Yu-Gi-Oh! is English only, so Italian falls back to it.
+    expect(props.onGameChange).toHaveBeenLastCalledWith("yugioh", "en");
   });
 
   it("adds a card on click", async () => {

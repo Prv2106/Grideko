@@ -3,7 +3,10 @@ import { api } from "../api/client.js";
 import { cardPrice, isOnlineCard, isValidHttpUrl, priceLabel, thumbUrl } from "../utils/cards.js";
 import { t } from "../i18n/index.js";
 import { useEvent } from "../hooks/useEvent.js";
-import { parseSlotInfo, slotImageTransform } from "../utils/slots.js";
+import { parseSlotInfo, slotImageTransform, spanFits } from "../utils/slots.js";
+
+// Pocket formats: columns, rows, label. A format that would cover other cards is disabled (spanFits).
+const SPANS = [[1, 1, "pocket.span1x1"], [2, 1, "pocket.span2x1"], [1, 2, "pocket.span1x2"], [2, 2, "pocket.span2x2"]];
 
 export default function PocketModal({ pocket, binder, libraryById, onClose, onUpdateSlots, onUploadFile, onCardUpdated, onError }) {
   const fileInputRef = useRef(null);
@@ -98,11 +101,8 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
     }
   }
 
-  // Spans clamp calculations
   const col = pocket.slotIdx % binder.cols;
   const row = Math.floor(pocket.slotIdx / binder.cols);
-  const maxC = binder.cols - col;
-  const maxR = binder.rows - row;
 
   async function handleSetSpan(sC, sR) {
     const newSlots = { ...page.slots };
@@ -114,8 +114,8 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
     newSlots[String(pocket.slotIdx)] = {
       ...(typeof currentVal === "object" ? currentVal : {}),
       cardId,
-      spanC: Math.min(sC, maxC),
-      spanR: Math.min(sR, maxR),
+      spanC: sC,
+      spanR: sR,
       scale: typeof currentVal === "object" ? (currentVal.scale || 1) : 1,
       offsetX: typeof currentVal === "object" ? (currentVal.offsetX || 0) : 0,
       offsetY: typeof currentVal === "object" ? (currentVal.offsetY || 0) : 0,
@@ -198,7 +198,7 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
                       </button>
                     )}
                   </div>
-                  {currentCard && <p className="pocket-photo-hint">{t("pocket.photoHint")}</p>}
+                  {currentCard && <p className="pocket-photo-hint">{t(isOnlineCard(currentCard) ? "pocket.photoHint" : "pocket.photoHintLocal")}</p>}
                 </div>
               </div>
 
@@ -210,44 +210,23 @@ export default function PocketModal({ pocket, binder, libraryById, onClose, onUp
                     <div className="field">
                       <label style={{ fontSize: "12px", fontWeight: "600", color: "var(--text-1)", display: "block", marginBottom: "6px" }}>{t("pocket.span")}</label>
                       <div style={{ display: "flex", gap: "6px" }}>
-                        <button 
-                          type="button" 
-                          className={"grid-preset" + (spanC === 1 && spanR === 1 ? " active" : "")}
-                          onClick={() => handleSetSpan(1, 1)}
-                          style={{ flex: 1, fontSize: "11px", padding: "6px 4px", textAlign: "center" }}
-                        >
-                          {t("pocket.span1x1")}
-                        </button>
-                        <button 
-                          type="button" 
-                          disabled={maxC < 2}
-                          className={"grid-preset" + (spanC === 2 && spanR === 1 ? " active" : "")}
-                          onClick={() => handleSetSpan(2, 1)}
-                          title={maxC < 2 ? t("pocket.noRoomRight") : ""}
-                          style={{ flex: 1, fontSize: "11px", padding: "6px 4px", textAlign: "center" }}
-                        >
-                          {t("pocket.span2x1")}
-                        </button>
-                        <button 
-                          type="button" 
-                          disabled={maxR < 2}
-                          className={"grid-preset" + (spanC === 1 && spanR === 2 ? " active" : "")}
-                          onClick={() => handleSetSpan(1, 2)}
-                          title={maxR < 2 ? t("pocket.noRoomBelow") : ""}
-                          style={{ flex: 1, fontSize: "11px", padding: "6px 4px", textAlign: "center" }}
-                        >
-                          {t("pocket.span1x2")}
-                        </button>
-                        <button 
-                          type="button" 
-                          disabled={maxC < 2 || maxR < 2}
-                          className={"grid-preset" + (spanC === 2 && spanR === 2 ? " active" : "")}
-                          onClick={() => handleSetSpan(2, 2)}
-                          title={maxC < 2 || maxR < 2 ? t("pocket.noRoom") : ""}
-                          style={{ flex: 1, fontSize: "11px", padding: "6px 4px", textAlign: "center" }}
-                        >
-                          {t("pocket.span2x2")}
-                        </button>
+                        {SPANS.map(([sC, sR, label]) => {
+                          const active = spanC === sC && spanR === sR;
+                          const fits = active || spanFits(page.slots, pocket.slotIdx, sC, sR, binder.cols, binder.rows);
+                          return (
+                            <button
+                              key={label}
+                              type="button"
+                              disabled={!fits}
+                              className={"grid-preset" + (active ? " active" : "")}
+                              onClick={() => handleSetSpan(sC, sR)}
+                              title={fits ? "" : t("pocket.noRoom")}
+                              style={{ flex: 1, fontSize: "11px", padding: "6px 4px", textAlign: "center" }}
+                            >
+                              {t(label)}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
 

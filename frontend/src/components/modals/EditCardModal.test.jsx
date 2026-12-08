@@ -38,6 +38,13 @@ function setup(overrides = {}) {
 }
 
 describe("EditCardModal", () => {
+  it("keeps a French or German card's language", () => {
+    // Regression: FR and DE were missing, so a French Magic card showed an empty language.
+    setup({ form: { ...form, language: "FR" } });
+    expect(screen.getByLabelText("Lingua").value).toBe("FR");
+    expect(screen.getByRole("option", { name: "Tedesco" })).toBeTruthy();
+  });
+
   it("submits the form and closes", async () => {
     const user = userEvent.setup();
     const props = setup();

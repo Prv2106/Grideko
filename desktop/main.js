@@ -29,13 +29,22 @@ function thumbnailer(buffer) {
   return image.resize({ width: 400, quality: "good" }).toJPEG(82);
 }
 
+// Feedback screenshots: decoding and re-encoding keeps only the pixels (no metadata, nothing appended).
+function imageShrinker(buffer) {
+  const image = nativeImage.createFromBuffer(buffer);
+  if (image.isEmpty()) return null;
+  const { width, height } = image.getSize();
+  const scale = Math.min(1, 1920 / Math.max(width, height));
+  return image.resize({ width: Math.round(width * scale), height: Math.round(height * scale), quality: "good" }).toJPEG(85);
+}
+
 async function createWindow() {
   migrateLegacyDataDir();
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     callback({ responseHeaders: { ...details.responseHeaders, "Content-Security-Policy": [CONTENT_SECURITY_POLICY] } });
   });
   // Port 0: the OS picks a free loopback port, so a busy 3001 never blocks startup.
-  const { url } = await startServer(createConfig({ dataDir, port: 0, thumbnailer }));
+  const { url } = await startServer(createConfig({ dataDir, port: 0, thumbnailer, imageShrinker }));
 
   const window = new BrowserWindow({
     width: 1440,

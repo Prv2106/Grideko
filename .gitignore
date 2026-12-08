@@ -21,3 +21,6 @@ Thumbs.db
 
 # Local workspace
 temp/
+
+# Browser automation snapshots
+.playwright-cli/

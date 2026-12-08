@@ -7,7 +7,7 @@ vi.mock("jspdf", () => ({
   },
 }));
 
-const { buildBinderPdf } = await import("./pdf.js");
+const { buildBinderPdf, coverCrop, isLatin1 } = await import("./pdf.js");
 
 describe("buildBinderPdf", () => {
   it("renders one PDF page per binder page with empty pockets and reports progress", async () => {
@@ -19,5 +19,42 @@ describe("buildBinderPdf", () => {
     expect(calls.filter(([name]) => name === "addPage")).toHaveLength(1);
     expect(calls.some(([name, text]) => name === "text" && text === "PROVA  •  PAGINA 2")).toBe(true);
     expect(calls.filter(([name, ...args]) => name === "rect" && args.length === 4)).toHaveLength(18);
+  });
+
+  it("crops pictures like the pockets instead of stretching them", () => {
+    // Regression: a card in a 2×1 pocket was squashed to the pocket's shape.
+    expect(coverCrop(250, 350, 500, 350)).toEqual({ sx: 0, sy: 87.5, sw: 250, sh: 175 });
+    expect(coverCrop(250, 350, 25, 35)).toEqual({ sx: 0, sy: 0, sw: 250, sh: 350 });
+  });
+
+  it("knows which text the PDF fonts can draw", () => {
+    expect(isLatin1("FIRE & SUN  •  PAGINA 1 – àèé €")).toBe(true);
+    expect(isLatin1("ポケモン")).toBe(false);
+    expect(isLatin1("Deck 🃏")).toBe(false);
+  });
+
+  it("puts price badges only on online cards", async () => {
+    calls.length = 0;
+    const online = { id: "a", name: "Pikachu", imagePath: "/media/a.png", game: "pokemon", externalId: "x", language: "IT", lowPrice: 1.5 };
+    const local = { id: "b", name: "Foto", imagePath: "/media/b.png", language: "EN" };
+    const loaded = { naturalWidth: 250, naturalHeight: 350 };
+    const realImage = globalThis.Image;
+    globalThis.Image = class { set src(value) { this.naturalWidth = loaded.naturalWidth; this.naturalHeight = loaded.naturalHeight; setTimeout(() => this.onload()); } };
+    const getContext = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(new Proxy({}, { get: () => () => {} }));
+    const toDataURL = vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:");
+    try {
+      await buildBinderPdf({
+        binder: { name: "Prova", rows: 1, cols: 2 }, pages: [{ pageNumber: 1, slots: { 0: "a", 1: "b" } }],
+        libraryById: new Map([["a", online], ["b", local]]), theme: "light", pricingActive: true, onProgress: () => {},
+      });
+    } finally {
+      globalThis.Image = realImage;
+      getContext.mockRestore();
+      toDataURL.mockRestore();
+    }
+    const texts = calls.filter(([name]) => name === "text").map(([, text]) => text);
+    // Regression: local photos printed "EN • n.d." and prices read "1.50 €".
+    expect(texts).toContain("IT  •  1,50 €");
+    expect(texts.some((text) => text.includes("n.d."))).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import { HttpError, assertRequest } from "./http.js";
 
-export const LANGUAGES = new Set(["-", "EN", "IT", "ZH-CN", "JA", "DE", "FR"]);
+export const LANGUAGES = new Set(["-", "EN", "IT", "ZH-CN", "ZH-TW", "JA", "DE", "FR"]);
 export const CONDITIONS = new Set(["-", "Mint", "NM", "ex", "good", "light played", "played", "poor"]);
 
 export function requireText(value, field, maxLength = 120) {

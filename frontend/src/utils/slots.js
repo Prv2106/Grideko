@@ -52,6 +52,26 @@ export function computeCoveredCells(total, slots, cols, rows) {
   return covered;
 }
 
+/**
+ * True when the card at `index` can span `spanC`×`spanR` cells: inside the grid, and every other cell
+ * it would cover is empty and not under another spanning card (else those cards would vanish under it).
+ */
+export function spanFits(slots, index, spanC, spanR, cols, rows) {
+  const column = index % cols;
+  const row = Math.floor(index / cols);
+  if (column + spanC > cols || row + spanR > rows) return false;
+  const others = { ...slots };
+  delete others[String(index)];
+  const covered = computeCoveredCells(cols * rows, others, cols, rows);
+  for (let r = row; r < row + spanR; r++) {
+    for (let c = column; c < column + spanC; c++) {
+      const cell = r * cols + c;
+      if (cell !== index && (cardIdFromSlot(others[String(cell)]) || covered[cell])) return false;
+    }
+  }
+  return !covered[index];
+}
+
 /** The cells a page shows, in order, each with its parsed slot (null when empty); cells under a spanning card are left out. */
 export function pageCells(slots, cols, rows) {
   const total = cols * rows;
@@ -92,5 +112,18 @@ export function swapSlots(sourceSlots, targetSlots, sourceIndex, targetIndex, co
   if (targetValue) nextSource[sourceKey] = targetValue;
   else delete nextSource[sourceKey];
 
+  // A wide card moved next to other cards would hide them: it shrinks back to one pocket.
+  for (const [slots, key] of [[nextTarget, targetKey], [nextSource, sourceKey]]) {
+    const info = parseSlotInfo(slots[key]);
+    if (info && (info.spanC > 1 || info.spanR > 1) && !spanFits(slots, Number(key), info.spanC, info.spanR, cols, rows)) {
+      slots[key] = { ...slots[key], spanC: 1, spanR: 1 };
+    }
+  }
+
   return { sourceSlots: nextSource, targetSlots: nextTarget };
+}
+
+/** Spread showing the page at `pageIndex`: page 1 sits alone on the right, then pages go in pairs (2-3, 4-5…). */
+export function spreadOf(pageIndex) {
+  return Math.floor((pageIndex + 1) / 2);
 }

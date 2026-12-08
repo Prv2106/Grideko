@@ -10,6 +10,7 @@ Grideko è un progetto indipendente. Non è affiliato, sponsorizzato o approvato
 |---|---|---|
 | TCGdex | ricerca e prezzi Pokémon | dati CC BY-SA 4.0 (attribuzione); immagini © dei titolari |
 | Scryfall | ricerca e prezzi Magic | User-Agent e Accept obbligatori, al massimo circa 10 richieste/s; vietato mettere i dati dietro paywall; immagini © Wizards of the Coast |
+| PokeAPI (`pokemon_species_names.csv`) | nomi dei Pokémon in giapponese e cinese, per tradurre la ricerca; scaricati una volta e tenuti in locale | dati BSD 3-Clause; nomi © dei titolari |
 | YGOPRODeck | ricerca e prezzi Yu-Gi-Oh! | al massimo 20 richieste/s; le immagini vanno salvate in locale, niente hotlink ripetuti |
 
 L'attribuzione compare nella finestra di ricerca e in "Informazioni".
@@ -19,7 +20,7 @@ L'attribuzione compare nella finestra di ricerca e in "Informazioni".
 - Niente immagini di carte, loghi o font di terzi nel repository o nei pacchetti.
 - Le immagini scaricate restano sul computer dell'utente, per uso personale.
 - Eccezione: gli screenshot e la GIF del README mostrano alcune carte vere trovate con la ricerca in app, solo a scopo illustrativo e con il disclaimer di non affiliazione. Sono allegati GitHub (user-attachments), non file del repository. Se un titolare dei diritti lo chiede, vanno sostituiti con la demo a carte inventate (`scripts/demo-data.mjs` senza `--real`).
-- Nessuna telemetria: la rete si usa solo per ricerca e prezzi richiesti dall'utente.
+- Nessuna telemetria: la rete si usa solo per ricerca e prezzi richiesti dall'utente e per il feedback, inviato solo quando il tester preme Invia. Il feedback contiene solo testo, screenshot ricodificati (senza metadati), versione dell'app, sistema operativo, lingua ed email di risposta se scritta; passa da Cloudflare (relay) e Resend (email) ed è letto solo dallo sviluppatore (ADR 0009).
 
 ## Monetizzazione futura
 - Il codice è MIT: si può vendere supporto, build firmate o funzioni aggiuntive.

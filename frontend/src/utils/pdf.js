@@ -1,4 +1,4 @@
-import { cardPrice } from "./cards.js";
+import { formatEuro, cardPrice, isOnlineCard } from "./cards.js";
 import { computeCoveredCells, parseSlotInfo } from "./slots.js";
 import { t } from "../i18n/index.js";
 // Shared jsPDF helpers used by the binder PDF export.
@@ -31,10 +31,26 @@ export function loadImage(source) {
   });
 }
 
+/** Source crop that fills a `boxW`×`boxH` box without stretching, like CSS object-fit: cover (the pockets on screen). */
+export function coverCrop(imageW, imageH, boxW, boxH) {
+  const scale = Math.max(boxW / imageW, boxH / imageH);
+  const sw = boxW / scale;
+  const sh = boxH / scale;
+  return { sx: (imageW - sw) / 2, sy: (imageH - sh) / 2, sw, sh };
+}
+
+/** jsPDF's built-in fonts cover Windows-1252 (Latin-1 plus €, •, dashes, quotes): other text (Japanese, emoji…) is drawn as an image. */
+export function isLatin1(text) {
+  return /^[\x20-\x7e\xa0-\xff€•–—‘’“”…]*$/.test(text);
+}
+
+// 12 px/mm is about 300 dpi, print quality.
+const PIXELS_PER_MM = 12;
+
 // Draws a slot image with its stored zoom, offset and rotation.
 export function renderCardToCanvas(image, slotInfo, destWidth, destHeight) {
   const canvas = document.createElement("canvas");
-  const pixelsPerMillimeter = 6;
+  const pixelsPerMillimeter = PIXELS_PER_MM;
   const canvasWidth = Math.round(destWidth * pixelsPerMillimeter);
   const canvasHeight = Math.round(destHeight * pixelsPerMillimeter);
   canvas.width = canvasWidth;
@@ -53,9 +69,29 @@ export function renderCardToCanvas(image, slotInfo, destWidth, destHeight) {
     ((slotInfo.offsetX || 0) / 100) * canvasWidth,
     ((slotInfo.offsetY || 0) / 100) * canvasHeight
   );
-  context.drawImage(image, -canvasWidth / 2, -canvasHeight / 2, canvasWidth, canvasHeight);
+  // Regression: the picture was stretched to the pocket, so a card in a wide (2×1) pocket came out squashed.
+  const { sx, sy, sw, sh } = coverCrop(image.naturalWidth, image.naturalHeight, canvasWidth, canvasHeight);
+  context.drawImage(image, sx, sy, sw, sh, -canvasWidth / 2, -canvasHeight / 2, canvasWidth, canvasHeight);
   context.restore();
-  return canvas.toDataURL("image/jpeg", 0.85);
+  return canvas.toDataURL("image/jpeg", 0.9);
+}
+
+// Bold text as a picture, for scripts the PDF fonts lack; height and maxWidth in mm, color as [r, g, b].
+function drawTextImage(doc, text, x, y, height, maxWidth, color) {
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Canvas 2D context is unavailable");
+  const px = Math.round(height * PIXELS_PER_MM);
+  const font = `bold ${px}px system-ui, sans-serif`;
+  context.font = font;
+  canvas.width = Math.ceil(context.measureText(text).width) + 2;
+  canvas.height = Math.ceil(px * 1.3);
+  context.font = font;
+  context.fillStyle = `rgb(${color.join(",")})`;
+  context.textBaseline = "top";
+  context.fillText(text, 0, px * 0.1);
+  const shrink = Math.min(1, maxWidth / (canvas.width / PIXELS_PER_MM));
+  doc.addImage(canvas.toDataURL("image/png"), "PNG", x, y, (canvas.width / PIXELS_PER_MM) * shrink, (canvas.height / PIXELS_PER_MM) * shrink);
 }
 
 /** Renders every binder page into a jsPDF document (jspdf is loaded lazily). */
@@ -104,7 +140,8 @@ export async function buildBinderPdf({ binder, pages, libraryById, theme, pricin
   const rows = binder.rows;
   const gap = 3; // mm gap between slots
   const availableW = pageWidth - 30; // 15mm left and right margins
-  const availableH = pageHeight - 42; // 20mm top and 22mm bottom margins
+  // 24 mm on top keeps the grid clear of the header and its subtitle (it touched them at 20 mm).
+  const availableH = pageHeight - 46; // 24mm top and 22mm bottom margins
   
   const totalGapsW = (cols - 1) * gap;
   const totalGapsH = (rows - 1) * gap;
@@ -124,7 +161,7 @@ export async function buildBinderPdf({ binder, pages, libraryById, theme, pricin
   const gridWidth = cols * pw + totalGapsW;
   const gridHeight = rows * ph + totalGapsH;
   const startX = 15 + (availableW - gridWidth) / 2;
-  const startY = 20 + (availableH - gridHeight) / 2;
+  const startY = 24 + (availableH - gridHeight) / 2;
 
   for (let i = 0; i < totalPages; i++) {
     const page = pages[i];
@@ -182,14 +219,20 @@ export async function buildBinderPdf({ binder, pages, libraryById, theme, pricin
     doc.line(15, 15, pageWidth - 15, 15);
 
     // Header Subtitle (Binder Name & Page Number)
-    if (theme === "dark") {
-      doc.setTextColor(209, 213, 219);
+    const subtitleColor = theme === "dark" ? [209, 213, 219] : [75, 85, 99];
+    const subtitle = `${binder.name.toUpperCase()}  •  ${t("page.label", { number: page.pageNumber }).toUpperCase()}`;
+    if (isLatin1(subtitle)) {
+      doc.setTextColor(...subtitleColor);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(9);
+      // A long name shrinks to stay inside the margins.
+      const width = doc.getTextWidth(subtitle);
+      if (width > pageWidth - 30) doc.setFontSize((9 * (pageWidth - 30)) / width);
+      doc.text(subtitle, 15, 20);
     } else {
-      doc.setTextColor(75, 85, 99);
+      // Regression: a name such as "ポケモン" or one with an emoji printed as garbage.
+      drawTextImage(doc, subtitle, 15, 17.4, 2.6, pageWidth - 30, subtitleColor);
     }
-    doc.setFontSize(9);
-    doc.setFont("helvetica", "bold");
-    doc.text(`${binder.name.toUpperCase()}  •  ${t("page.label", { number: page.pageNumber }).toUpperCase()}`, 15, 19.5);
 
     const totalPockets = cols * rows;
     const covered = computeCoveredCells(totalPockets, page.slots, cols, rows);
@@ -238,8 +281,8 @@ export async function buildBinderPdf({ binder, pages, libraryById, theme, pricin
         doc.setLineWidth(0.25);
         doc.rect(x, y, pwSpanned, phSpanned);
 
-        // Draw price badge if pricing is active
-        if (pricingActive) {
+        // Price badge: online cards only, like on screen (local photos have no price).
+        if (pricingActive && isOnlineCard(card)) {
           const badgeH = 6;
           const badgeY = y + phSpanned - badgeH;
           
@@ -259,7 +302,7 @@ export async function buildBinderPdf({ binder, pages, libraryById, theme, pricin
           doc.setFont("helvetica", "bold");
 
           const price = cardPrice(card);
-          const priceText = price !== null ? `${price.toFixed(2)} €` : t("price.none");
+          const priceText = price !== null ? formatEuro(price) : t("price.none");
           const langText = card.language && card.language !== "-" ? card.language : "";
           const badgeText = langText ? `${langText}  •  ${priceText}` : priceText;
 

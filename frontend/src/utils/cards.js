@@ -52,7 +52,9 @@ export function cardPrice(card) {
   return Number.isFinite(price) ? price : null;
 }
 
+/** "12,50 €"; a total with no priced card (null, see sumCardPrices) shows "–" rather than a misleading 0,00 €. */
 export function formatEuro(value) {
+  if (value === null) return "–";
   return `${Number(value).toLocaleString(locale(), {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
@@ -76,16 +78,17 @@ export function onlineKey(card) {
   return `${card.game}:${card.externalId}:${String(card.language).toUpperCase()}`;
 }
 
+/** Sum of the known prices, or null when no card has one. */
 export function sumCardPrices(cards) {
-  let total = 0;
+  let total = null;
   for (const card of cards) {
     const price = cardPrice(card);
-    if (price !== null) total += price;
+    if (price !== null) total = (total ?? 0) + price;
   }
   return total;
 }
 
-const LANGUAGE_NAMES = { EN: "English", IT: "Italian", FR: "French", DE: "German", JA: "Japanese", "ZH-CN": "Chinese" };
+const LANGUAGE_NAMES = { EN: "English", IT: "Italian", FR: "French", DE: "German", JA: "Japanese", "ZH-CN": "Chinese", "ZH-TW": "Chinese" };
 
 /** Web search for a Cardmarket listing of the card: providers give no reliable Cardmarket page URL. */
 export function cardSearchUrl(card) {

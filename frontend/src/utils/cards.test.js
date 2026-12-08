@@ -49,6 +49,10 @@ describe("sumCardPrices", () => {
       { lowPrice: "invalid" },
       {},
     ])).toBe(3.75);
+    // Regression: a binder of photos without prices showed "Valore: 0,00 €".
+    expect(sumCardPrices([{ lowPrice: null }, {}])).toBeNull();
+    expect(formatEuro(sumCardPrices([]))).toBe("–");
+    expect(formatEuro(sumCardPrices([{ lowPrice: 0 }]))).toBe("0,00 €");
   });
 
   it("formats euro values in Italian style", () => {

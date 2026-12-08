@@ -71,10 +71,13 @@ test("creates binders with a pocket color and updates it", () => withContext(asy
 test("duplicates binders with fresh binder and page ids", () => withContext(async (context) => {
   const binder = await createBinder(context);
   await context.json(`/api/binders/${binder.id}/pages`, "POST", {});
-  const duplicate = await context.json(`/api/binders/${binder.id}/duplicate`, "POST", {});
+  // Regression: the copy was always named "(copia)", even with the English UI.
+  const unnamed = await context.json(`/api/binders/${binder.id}/duplicate`, "POST", {});
+  assert.equal(unnamed.status, 400);
+  const duplicate = await context.json(`/api/binders/${binder.id}/duplicate`, "POST", { name: "Test Binder (copy)" });
   assert.equal(duplicate.status, 201);
   assert.notEqual(duplicate.body.id, binder.id);
-  assert.equal(duplicate.body.name, "Test Binder (copia)");
+  assert.equal(duplicate.body.name, "Test Binder (copy)");
   assert.equal(duplicate.body.pages.length, 2);
   const sourcePageIds = new Set((await context.request("/api/state")).body.binders[0].pages.map((page) => page.id));
   for (const page of duplicate.body.pages) assert.equal(sourcePageIds.has(page.id), false);

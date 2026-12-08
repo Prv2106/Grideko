@@ -58,7 +58,7 @@ export const api = {
   updatePocketColor: (id, pocketColor) =>
     request(`/api/binders/${id}/pocket-color`, jsonOptions("PUT", { pocketColor })),
   renameBinder: (id, name) => request(`/api/binders/${id}`, jsonOptions("PUT", { name })),
-  duplicateBinder: (id) => request(`/api/binders/${id}/duplicate`, { method: "POST" }),
+  duplicateBinder: (id, name) => request(`/api/binders/${id}/duplicate`, jsonOptions("POST", { name })),
 
   addPage: (binderId) => request(`/api/binders/${binderId}/pages`, { method: "POST" }),
   deletePage: (binderId, pageId) =>
@@ -101,6 +101,14 @@ export const api = {
   searchCards: ({ game, q, set, number, lang }) =>
     request(`/api/cards/search?${new URLSearchParams({ game, q, set, number, lang })}`),
   listSets: (game, lang) => request(`/api/cards/sets?${new URLSearchParams({ game, lang })}`),
+  sendFeedback: ({ text, replyTo, language, images }) => {
+    const form = new FormData();
+    form.append("text", text);
+    form.append("replyTo", replyTo);
+    form.append("language", language);
+    for (const image of images) form.append("images", image);
+    return request("/api/feedback", { method: "POST", body: form });
+  },
   refreshPrices: (binderId) => request(`/api/binders/${binderId}/refresh-prices`, { method: "POST" }),
 
   exportBackup: (binderIds) => {

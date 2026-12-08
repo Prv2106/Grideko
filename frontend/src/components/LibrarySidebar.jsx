@@ -119,7 +119,7 @@ function LibrarySidebar({
               )}
 
               <div className="library-card-count">
-                {t(cards.length === 1 ? "library.cardCountOne" : "library.cardCount", { count: cards.length })}
+                {t("library.cardCount", { count: cards.length })}
               </div>
             </div>
 

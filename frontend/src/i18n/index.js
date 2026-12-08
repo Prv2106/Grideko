@@ -44,9 +44,13 @@ export function onLanguageChange(listener) {
   return () => listeners.delete(listener);
 }
 
-/** Translated string for `key`, with `{name}` placeholders filled from `vars`. A missing key is a bug: it throws. */
+/**
+ * Translated string for `key`, with `{name}` placeholders filled from `vars`. A missing key is a bug: it throws.
+ * With `count: 1` the singular `${key}One` is used when the dictionary has it ("1 pagina", not "1 pagine").
+ */
 export function t(key, vars) {
-  const text = LANGUAGES[current].strings[key];
+  const strings = LANGUAGES[current].strings;
+  const text = vars?.count === 1 && strings[`${key}One`] !== undefined ? strings[`${key}One`] : strings[key];
   if (text === undefined) throw new Error(`Missing ${current} translation: ${key}`);
   return vars ? text.replace(/\{(\w+)\}/g, (match, name) => (name in vars ? String(vars[name]) : match)) : text;
 }

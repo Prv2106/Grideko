@@ -5,9 +5,9 @@ import { t } from "../../i18n/index.js";
 
 // Mirrors backend/src/providers.js: game id, display name, data source and languages.
 export const GAMES = [
-  { value: "pokemon", label: "Pokémon", source: "TCGdex", languages: ["it", "en", "ja", "zh-cn"] },
+  { value: "pokemon", label: "Pokémon", source: "TCGdex", languages: ["it", "en", "ja", "zh-tw"] },
   { value: "mtg", label: "Magic: The Gathering", source: "Scryfall", languages: ["en", "it", "fr", "de", "ja"] },
-  { value: "yugioh", label: "Yu-Gi-Oh!", source: "YGOPRODeck", languages: ["en", "it", "fr", "de"] },
+  { value: "yugioh", label: "Yu-Gi-Oh!", source: "YGOPRODeck", languages: ["en"] },
 ];
 
 /** Online card search dialog over the public card databases. */
@@ -183,23 +183,8 @@ export default function SearchModal({
                     <div className="search-card-info">
                       <div className="search-card-name">{card.name}</div>
                       <div className="search-card-meta">
-                        {card.set} • {card.number}
-                        {card.language && (
-                          <span
-                            style={{
-                              marginLeft: "8px",
-                              fontSize: "11px",
-                              background: "var(--bg-hover)",
-                              padding: "2px 6px",
-                              borderRadius: "4px",
-                              color: "var(--text-2)",
-                              fontWeight: "600",
-                              border: "1px solid var(--line)",
-                            }}
-                          >
-                            {card.language}
-                          </span>
-                        )}
+                        <span className="search-card-where">{card.set} • {card.number}</span>
+                        {card.language && <span className="search-card-lang">{card.language}</span>}
                       </div>
                     </div>
                   </div>

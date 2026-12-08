@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { IconDownload, IconRestore, IconTrash, IconUpload } from "./icons.jsx";
+import { IconDownload, IconFeedback, IconRestore, IconTrash, IconUpload } from "./icons.jsx";
 import { LANGUAGES, getLanguage, locale, setLanguage, t } from "../i18n/index.js";
 
 function Toggle({ label, checked, onChange }) {
@@ -14,7 +14,7 @@ function Toggle({ label, checked, onChange }) {
 /** Settings dialog: appearance, backup and the recently deleted binders. */
 export default function SettingsModal({
   onClose, theme, onThemeChange, shelfOnStart, onShelfOnStartChange, animations, onAnimationsChange, music, onMusicChange,
-  onExport, onImport, recentlyDeleted, onRestore, onPermanentDelete,
+  onExport, onImport, recentlyDeleted, onRestore, onPermanentDelete, onFeedback,
 }) {
   const fileRef = useRef(null);
   return (
@@ -42,6 +42,14 @@ export default function SettingsModal({
           <Toggle label={t("settings.shelfOnStart")} checked={shelfOnStart} onChange={onShelfOnStartChange} />
           <Toggle label={t("settings.animations")} checked={animations} onChange={onAnimationsChange} />
           <Toggle label={t("settings.music")} checked={music} onChange={onMusicChange} />
+        </section>
+
+        <section className="settings-section">
+          <h3>{t("settings.feedback")}</h3>
+          <p className="settings-hint">{t("settings.feedbackHint")}</p>
+          <div className="settings-buttons">
+            <button type="button" className="btn btn-sm" onClick={onFeedback}><IconFeedback /> {t("feedback.title")}</button>
+          </div>
         </section>
 
         <section className="settings-section">

@@ -10,6 +10,7 @@ import { createLibraryService } from "./services/library.js";
 import { createBackupService } from "./services/backup.js";
 import { createSearchService } from "./services/search.js";
 import { createPricesService } from "./services/prices.js";
+import { createFeedbackService } from "./services/feedback.js";
 
 function isLoopbackOrigin(origin) {
   try {
@@ -59,6 +60,7 @@ export function createApp({ config, store, fetchImpl = fetch }) {
   app.use("/api", createBackupService({ store, config }));
   app.use("/api", createSearchService({ config, fetchImpl }));
   app.use("/api", createPricesService({ store, fetchImpl }));
+  app.use("/api", createFeedbackService({ config, fetchImpl }));
 
   app.use("/api", (_req, res) => res.status(404).json({ error: "API endpoint not found" }));
 

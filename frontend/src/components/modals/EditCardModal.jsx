@@ -168,8 +168,12 @@ export default function EditCardModal({
                   <option value="-">-</option>
                   <option value="EN">{t("lang.EN")}</option>
                   <option value="IT">{t("lang.IT")}</option>
+                  <option value="ZH-TW">{t("lang.ZH-TW")}</option>
                   <option value="ZH-CN">{t("lang.ZH-CN")}</option>
                   <option value="JA">{t("lang.JA")}</option>
+                  {/* Magic cards come in French and German too: without these the select lost their language. */}
+                  <option value="FR">{t("lang.FR")}</option>
+                  <option value="DE">{t("lang.DE")}</option>
                 </select>
               </div>
             </div>

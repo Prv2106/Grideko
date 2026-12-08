@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { IconLibrary, IconMusic, IconPlus, IconSettings } from "./icons.jsx";
+import { IconFeedback, IconLibrary, IconMusic, IconPlus, IconSettings } from "./icons.jsx";
 import ActionMenu from "./ActionMenu.jsx";
 import Spotlights from "./Spotlights.jsx";
 import { useEvent } from "../hooks/useEvent.js";
@@ -138,7 +138,7 @@ function ShelfSection({ shelf, binders, canDelete, openingId, onBinderClick, onC
               title={t("shelf.open", { name: binder.name })}
             >
               <span className="shelf-binder-face"><span className="shelf-binder-plate">{binder.name}</span></span>
-              <span className="shelf-binder-meta">{t("app.binderMeta", { cols: binder.cols, rows: binder.rows, pages: binder.pages.length })}</span>
+              <span className="shelf-binder-meta">{t("app.binderMeta", { cols: binder.cols, rows: binder.rows, count: binder.pages.length })}</span>
             </button>
           ) : (
             <button key="new" type="button" className="shelf-binder shelf-binder-new" onClick={() => onCreate(shelf.id)} title={t("shelf.newIn", { name: shelf.name })}>
@@ -157,7 +157,7 @@ function ShelfSection({ shelf, binders, canDelete, openingId, onBinderClick, onC
  */
 export default function Shelf({
   shelves, binders, libraryById, animate, music, onToggleMusic, onOpen, onCreate, onPrepare,
-  onAddShelf, onRenameShelf, onDeleteShelf, onMoveBinder, onOpenLibrary, onOpenSettings, onAbout,
+  onAddShelf, onRenameShelf, onDeleteShelf, onMoveBinder, onOpenLibrary, onOpenSettings, onAbout, onFeedback,
 }) {
   const [opening, setOpening] = useState(null);
   const live = animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -187,6 +187,7 @@ export default function Shelf({
           <button type="button" className="btn btn-icon" onClick={onToggleMusic} aria-pressed={music} title={musicLabel} aria-label={musicLabel}>
             <IconMusic on={music} />
           </button>
+          <button type="button" className="btn" onClick={onFeedback}><IconFeedback /> {t("feedback.button")}</button>
           <button type="button" className="btn" onClick={onOpenSettings}><IconSettings /> {t("settings.title")}</button>
         </div>
       </header>
