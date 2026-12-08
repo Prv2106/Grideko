@@ -94,14 +94,36 @@ function drawTextImage(doc, text, x, y, height, maxWidth, color) {
   doc.addImage(canvas.toDataURL("image/png"), "PNG", x, y, (canvas.width / PIXELS_PER_MM) * shrink, (canvas.height / PIXELS_PER_MM) * shrink);
 }
 
+// The app's binder palette (index.css): a black sheet in a warm dark room, ivory text, gold accent.
+// Binder pages are dark in both app themes, so the PDF is too.
+const PALETTE = {
+  room: [23, 19, 15],
+  sheet: [11, 9, 8],
+  edge: [52, 45, 38],
+  text1: [242, 235, 225],
+  text2: [181, 168, 152],
+  text3: [143, 130, 115],
+  accent: [212, 162, 72],
+};
+
+/** "#e8625c" → [232, 98, 92]. */
+export function hexToRgb(hex) {
+  const match = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (!match) throw new Error(`Invalid color: ${hex}`);
+  const value = parseInt(match[1], 16);
+  return [value >> 16, (value >> 8) & 255, value & 255];
+}
+
 /** Renders every binder page into a jsPDF document (jspdf is loaded lazily). */
-export async function buildBinderPdf({ binder, pages, libraryById, theme, pricingActive, onProgress }) {
+export async function buildBinderPdf({ binder, pages, libraryById, pricingActive, onProgress }) {
   const totalPages = pages.length;
   const imageCache = new Map();
   const getImage = (source) => {
     if (!imageCache.has(source)) imageCache.set(source, loadImage(source));
     return imageCache.get(source);
   };
+  const pocketColor = hexToRgb(binder.pocketColor);
+  const binderColor = hexToRgb(binder.color);
 
   const isLandscape = binder.cols > binder.rows;
   const pageWidth = isLandscape ? 297 : 210;
@@ -114,54 +136,34 @@ export async function buildBinderPdf({ binder, pages, libraryById, theme, pricin
     format: "a4",
   });
 
-  // Coordinates for starry background points in PDF margins
-  const stars = [
-    { x: 30, y: 7, r: 0.3 },
-    { x: 70, y: 12, r: 0.15 },
-    { x: 120, y: 5, r: 0.4 },
-    { x: 180, y: 11, r: 0.2 },
-    { x: 220, y: 6, r: 0.35 },
-    { x: 8, y: 40, r: 0.2 },
-    { x: 5, y: 90, r: 0.3 },
-    { x: 10, y: 130, r: 0.15 },
-    { x: 6, y: 170, r: 0.4 },
-    { x: 288, y: 35, r: 0.3 },
-    { x: 292, y: 80, r: 0.2 },
-    { x: 286, y: 120, r: 0.4 },
-    { x: 290, y: 165, r: 0.15 },
-    { x: 40, y: 202, r: 0.2 },
-    { x: 95, y: 205, r: 0.35 },
-    { x: 200, y: 203, r: 0.25 },
-    { x: 250, y: 204, r: 0.15 }
-  ];
-
   // Grid dimensions and parameters
   const cols = binder.cols;
   const rows = binder.rows;
-  const gap = 3; // mm gap between slots
-  const availableW = pageWidth - 30; // 15mm left and right margins
-  // 24 mm on top keeps the grid clear of the header and its subtitle (it touched them at 20 mm).
-  const availableH = pageHeight - 46; // 24mm top and 22mm bottom margins
-  
+  const gap = 3; // mm gap between pockets
+  const sheetPad = 6; // mm of black sheet around the pockets
+  const availableW = pageWidth - 30 - 2 * sheetPad; // 15mm left and right margins
+  // 26 mm on top keeps the sheet clear of the header and its subtitle.
+  const availableH = pageHeight - 48 - 2 * sheetPad; // 26mm top and 22mm bottom margins
+
   const totalGapsW = (cols - 1) * gap;
   const totalGapsH = (rows - 1) * gap;
   const maxPossiblePw = (availableW - totalGapsW) / cols;
   const maxPossiblePh = (availableH - totalGapsH) / rows;
-  
+
   const cardAspectRatio = 2.5 / 3.5;
   let pw = maxPossiblePw;
   let ph = maxPossiblePh;
-  
+
   if (pw / ph > cardAspectRatio) {
     pw = ph * cardAspectRatio;
   } else {
     ph = pw / cardAspectRatio;
   }
-  
+
   const gridWidth = cols * pw + totalGapsW;
   const gridHeight = rows * ph + totalGapsH;
-  const startX = 15 + (availableW - gridWidth) / 2;
-  const startY = 24 + (availableH - gridHeight) / 2;
+  const startX = 15 + sheetPad + (availableW - gridWidth) / 2;
+  const startY = 26 + sheetPad + (availableH - gridHeight) / 2;
 
   for (let i = 0; i < totalPages; i++) {
     const page = pages[i];
@@ -173,66 +175,46 @@ export async function buildBinderPdf({ binder, pages, libraryById, theme, pricin
       doc.addPage();
     }
 
-    // Draw background
-    if (theme === "dark") {
-      doc.setFillColor(13, 13, 22);
-      doc.rect(0, 0, pageWidth, pageHeight, "F");
-      
-      // Draw stars
-      doc.setFillColor(255, 255, 255);
-      stars.forEach(star => {
-        const starX = (star.x / 297) * pageWidth;
-        const starY = (star.y / 210) * pageHeight;
-        doc.circle(starX, starY, star.r, "F");
-      });
-      
-      doc.setTextColor(229, 231, 235);
-    } else {
-      doc.setFillColor(245, 246, 248);
-      doc.rect(0, 0, pageWidth, pageHeight, "F");
-      
-      doc.setTextColor(31, 41, 55);
-    }
+    doc.setFillColor(...PALETTE.room);
+    doc.rect(0, 0, pageWidth, pageHeight, "F");
 
     drawAppLogo(doc, 15, 7.5);
-
-    // Header text
+    doc.setTextColor(...PALETTE.text1);
     doc.setFontSize(10);
     doc.setFont("helvetica", "bold");
     doc.text("GRIDEKO", 23, 11);
 
-    if (theme === "dark") {
-      doc.setTextColor(156, 163, 175);
-    } else {
-      doc.setTextColor(107, 114, 128);
-    }
+    doc.setTextColor(...PALETTE.text3);
     doc.setFontSize(8);
     doc.setFont("helvetica", "normal");
     doc.text(t("pdf.pageOf", { page: i + 1, total: totalPages }), pageWidth - 15, 11, { align: "right" });
 
-    if (theme === "dark") {
-      doc.setDrawColor(55, 65, 81);
-    } else {
-      doc.setDrawColor(209, 213, 219);
-    }
+    doc.setDrawColor(...PALETTE.edge);
     doc.setLineWidth(0.2);
     doc.line(15, 15, pageWidth - 15, 15);
 
-    // Header Subtitle (Binder Name & Page Number)
-    const subtitleColor = theme === "dark" ? [209, 213, 219] : [75, 85, 99];
+    // Subtitle: a dot in the binder's cover color, then binder name and page number.
+    doc.setFillColor(...binderColor);
+    doc.circle(16.2, 19.1, 1.2, "F");
     const subtitle = `${binder.name.toUpperCase()}  •  ${t("page.label", { number: page.pageNumber }).toUpperCase()}`;
     if (isLatin1(subtitle)) {
-      doc.setTextColor(...subtitleColor);
+      doc.setTextColor(...PALETTE.text2);
       doc.setFont("helvetica", "bold");
       doc.setFontSize(9);
       // A long name shrinks to stay inside the margins.
       const width = doc.getTextWidth(subtitle);
-      if (width > pageWidth - 30) doc.setFontSize((9 * (pageWidth - 30)) / width);
-      doc.text(subtitle, 15, 20);
+      if (width > pageWidth - 34) doc.setFontSize((9 * (pageWidth - 34)) / width);
+      doc.text(subtitle, 19, 20);
     } else {
       // Regression: a name such as "ポケモン" or one with an emoji printed as garbage.
-      drawTextImage(doc, subtitle, 15, 17.4, 2.6, pageWidth - 30, subtitleColor);
+      drawTextImage(doc, subtitle, 19, 17.4, 2.6, pageWidth - 34, PALETTE.text2);
     }
+
+    // The binder sheet behind the pockets, like the open page in the app.
+    doc.setFillColor(...PALETTE.sheet);
+    doc.setDrawColor(...PALETTE.edge);
+    doc.setLineWidth(0.3);
+    doc.roundedRect(startX - sheetPad, startY - sheetPad, gridWidth + 2 * sheetPad, gridHeight + 2 * sheetPad, 3, 3, "FD");
 
     const totalPockets = cols * rows;
     const covered = computeCoveredCells(totalPockets, page.slots, cols, rows);
@@ -246,14 +228,12 @@ export async function buildBinderPdf({ binder, pages, libraryById, theme, pricin
     }
     await Promise.all([...pageImages].map(getImage));
 
-    // Draw slots
     for (let idx = 0; idx < totalPockets; idx++) {
       if (covered[idx]) continue;
       const r = Math.floor(idx / cols);
       const c = idx % cols;
 
-      const slotVal = page.slots[String(idx)];
-      const slotInfo = parseSlotInfo(slotVal);
+      const slotInfo = parseSlotInfo(page.slots[String(idx)]);
       const card = slotInfo ? libraryById.get(slotInfo.cardId) : null;
       const spanC = slotInfo ? slotInfo.spanC : 1;
       const spanR = slotInfo ? slotInfo.spanR : 1;
@@ -263,81 +243,52 @@ export async function buildBinderPdf({ binder, pages, libraryById, theme, pricin
       const x = startX + c * (pw + gap);
       const y = startY + r * (ph + gap);
 
-      if (card) {
-        // Load and draw card image
-        try {
-          const img = await getImage(card.imagePath);
-          doc.addImage(renderCardToCanvas(img, slotInfo, pwSpanned, phSpanned), "JPEG", x, y, pwSpanned, phSpanned);
-        } catch (error) {
-          throw new Error(t("pdf.imageUnavailable", { name: card.name, message: error.message }));
-        }
+      // The sleeve, in the binder's pocket color (empty or not, as on screen).
+      doc.setFillColor(...pocketColor);
+      doc.roundedRect(x, y, pwSpanned, phSpanned, 1, 1, "F");
+      if (!card) continue;
 
-        // Draw card border
-        if (theme === "dark") {
-          doc.setDrawColor(230, 230, 230);
-        } else {
-          doc.setDrawColor(220, 220, 220);
-        }
-        doc.setLineWidth(0.25);
-        doc.rect(x, y, pwSpanned, phSpanned);
+      // The card sits inside its sleeve: 5% of the width on the sides, 7% above and below (the app's padding).
+      const cardX = x + pwSpanned * 0.05;
+      const cardY = y + pwSpanned * 0.07;
+      const cardW = pwSpanned * 0.9;
+      const cardH = phSpanned - pwSpanned * 0.14;
+      try {
+        const img = await getImage(card.imagePath);
+        doc.addImage(renderCardToCanvas(img, slotInfo, cardW, cardH), "JPEG", cardX, cardY, cardW, cardH);
+      } catch (error) {
+        throw new Error(t("pdf.imageUnavailable", { name: card.name, message: error.message }));
+      }
 
-        // Price badge: online cards only, like on screen (local photos have no price).
-        if (pricingActive && isOnlineCard(card)) {
-          const badgeH = 6;
-          const badgeY = y + phSpanned - badgeH;
-          
-          if (theme === "dark") {
-            doc.setFillColor(20, 20, 25);
-          } else {
-            doc.setFillColor(235, 236, 240);
-          }
-          doc.rect(x, badgeY, pwSpanned, badgeH, "F");
+      // Price badge: online cards only, like on screen (local photos have no price).
+      if (pricingActive && isOnlineCard(card)) {
+        const badgeH = 5;
+        const badgeW = Math.min(cardW - 2, 26);
+        const badgeX = cardX + (cardW - badgeW) / 2;
+        const badgeY = cardY + cardH - badgeH - 1;
+        doc.setFillColor(...PALETTE.room);
+        doc.roundedRect(badgeX, badgeY, badgeW, badgeH, 2.5, 2.5, "F");
 
-          if (theme === "dark") {
-            doc.setTextColor(255, 255, 255);
-          } else {
-            doc.setTextColor(31, 41, 55);
-          }
-          doc.setFontSize(7);
-          doc.setFont("helvetica", "bold");
+        doc.setTextColor(...PALETTE.text1);
+        doc.setFontSize(7);
+        doc.setFont("helvetica", "bold");
+        const price = cardPrice(card);
+        const priceText = price !== null ? formatEuro(price) : t("price.none");
+        const langText = card.language && card.language !== "-" ? card.language : "";
+        const badgeText = langText ? `${langText}  •  ${priceText}` : priceText;
+        doc.text(badgeText, badgeX + badgeW / 2, badgeY + 3.5, { align: "center" });
+      }
 
-          const price = cardPrice(card);
-          const priceText = price !== null ? formatEuro(price) : t("price.none");
-          const langText = card.language && card.language !== "-" ? card.language : "";
-          const badgeText = langText ? `${langText}  •  ${priceText}` : priceText;
-
-          doc.text(badgeText, x + pwSpanned / 2, badgeY + 4.2, { align: "center" });
-        }
-
-        // Clickable link
-        if (card.cardUrl) {
-          doc.link(x, y, pwSpanned, phSpanned, { url: card.cardUrl });
-        }
-      } else {
-        // Draw empty pocket placeholder
-        if (theme === "dark") {
-          doc.setDrawColor(50, 50, 60);
-        } else {
-          doc.setDrawColor(200, 200, 205);
-        }
-        doc.setLineWidth(0.2);
-        doc.setLineDashPattern([2, 2], 0);
-        doc.rect(x, y, pwSpanned, phSpanned);
-        doc.setLineDashPattern([], 0); // Reset dash
+      if (card.cardUrl) {
+        doc.link(x, y, pwSpanned, phSpanned, { url: card.cardUrl });
       }
     }
 
-    // Draw footer divider and copyright
-    if (theme === "dark") {
-      doc.setDrawColor(55, 65, 81);
-      doc.setTextColor(156, 163, 175);
-    } else {
-      doc.setDrawColor(209, 213, 219);
-      doc.setTextColor(107, 114, 128);
-    }
+    // Footer: faint divider and credit.
+    doc.setDrawColor(...PALETTE.edge);
     doc.setLineWidth(0.2);
     doc.line(15, pageHeight - 15, pageWidth - 15, pageHeight - 15);
-
+    doc.setTextColor(...PALETTE.text3);
     doc.setFontSize(7.5);
     doc.setFont("helvetica", "normal");
     doc.text(t("pdf.createdWith"), pageWidth / 2, pageHeight - 9, { align: "center" });

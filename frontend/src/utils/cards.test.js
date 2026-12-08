@@ -61,12 +61,12 @@ describe("sumCardPrices", () => {
 });
 
 describe("cardSearchUrl", () => {
-  it("searches name, set, number, language and cardmarket", () => {
+  it("searches name, set, number and language, without a marketplace name", () => {
     const url = new URL(cardSearchUrl({ name: "Charizard ex", set: "151", number: "199", language: "it" }));
     expect(url.origin + url.pathname).toBe("https://www.google.com/search");
-    expect(url.searchParams.get("q")).toBe("Charizard ex 151 199 Italian cardmarket");
+    expect(url.searchParams.get("q")).toBe("Charizard ex 151 199 Italian");
   });
   it("skips missing parts", () => {
-    expect(new URL(cardSearchUrl({ name: "Dark Magician", language: "-" })).searchParams.get("q")).toBe("Dark Magician cardmarket");
+    expect(new URL(cardSearchUrl({ name: "Dark Magician", language: "-" })).searchParams.get("q")).toBe("Dark Magician");
   });
 });

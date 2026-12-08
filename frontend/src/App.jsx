@@ -589,7 +589,7 @@ export default function App() {
 
     try {
       const doc = await buildBinderPdf({
-        binder, pages, libraryById, theme: resolvedTheme, pricingActive,
+        binder, pages, libraryById, pricingActive,
         onProgress: (progress) => setPdfState((prev) => ({ ...prev, progress })),
       });
       const safeName = (binder.name || "album").replace(/[^a-z0-9_-]+/gi, "_");

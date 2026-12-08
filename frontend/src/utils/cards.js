@@ -90,10 +90,10 @@ export function sumCardPrices(cards) {
 
 const LANGUAGE_NAMES = { EN: "English", IT: "Italian", FR: "French", DE: "German", JA: "Japanese", "ZH-CN": "Chinese", "ZH-TW": "Chinese" };
 
-/** Web search for a Cardmarket listing of the card: providers give no reliable Cardmarket page URL. */
+/** Web search for the card by name, set, number and language; no marketplace name in the query (ADR 0011). */
 export function cardSearchUrl(card) {
   const language = LANGUAGE_NAMES[String(card.language).toUpperCase()];
-  const query = [card.name, card.set, card.number, language, "cardmarket"].filter(Boolean).join(" ");
+  const query = [card.name, card.set, card.number, language].filter(Boolean).join(" ");
   return `https://www.google.com/search?q=${encodeURIComponent(query)}`;
 }
 

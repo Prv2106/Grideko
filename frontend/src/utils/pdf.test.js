@@ -7,18 +7,28 @@ vi.mock("jspdf", () => ({
   },
 }));
 
-const { buildBinderPdf, coverCrop, isLatin1 } = await import("./pdf.js");
+const { buildBinderPdf, coverCrop, hexToRgb, isLatin1 } = await import("./pdf.js");
 
 describe("buildBinderPdf", () => {
   it("renders one PDF page per binder page with empty pockets and reports progress", async () => {
     const onProgress = vi.fn();
-    const binder = { name: "Prova", rows: 3, cols: 3 };
+    const binder = { name: "Prova", rows: 3, cols: 3, color: "#2f4a6d", pocketColor: "#e8625c" };
     const pages = [{ pageNumber: 1, slots: {} }, { pageNumber: 2, slots: {} }];
-    await buildBinderPdf({ binder, pages, libraryById: new Map(), theme: "light", pricingActive: false, onProgress });
+    await buildBinderPdf({ binder, pages, libraryById: new Map(), pricingActive: false, onProgress });
     expect(onProgress.mock.calls).toEqual([[1], [2]]);
     expect(calls.filter(([name]) => name === "addPage")).toHaveLength(1);
     expect(calls.some(([name, text]) => name === "text" && text === "PROVA  •  PAGINA 2")).toBe(true);
-    expect(calls.filter(([name, ...args]) => name === "rect" && args.length === 4)).toHaveLength(18);
+    // Each page: one black sheet and nine sleeves in the binder's pocket color, as in the app.
+    expect(calls.filter(([name]) => name === "roundedRect")).toHaveLength(20);
+    expect(calls.filter(([name, ...rgb]) => name === "setFillColor" && rgb.join() === "232,98,92")).toHaveLength(18);
+    // Regression: the page used the old starry or grey background instead of the app's warm dark room.
+    expect(calls.filter(([name]) => name === "circle")).toHaveLength(2);
+    expect(calls.find(([name]) => name === "setFillColor")).toEqual(["setFillColor", 23, 19, 15]);
+  });
+
+  it("reads binder colors as RGB and rejects broken ones", () => {
+    expect(hexToRgb("#e8625c")).toEqual([232, 98, 92]);
+    expect(() => hexToRgb("red")).toThrow(/Invalid color/);
   });
 
   it("crops pictures like the pockets instead of stretching them", () => {
@@ -44,8 +54,8 @@ describe("buildBinderPdf", () => {
     const toDataURL = vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:");
     try {
       await buildBinderPdf({
-        binder: { name: "Prova", rows: 1, cols: 2 }, pages: [{ pageNumber: 1, slots: { 0: "a", 1: "b" } }],
-        libraryById: new Map([["a", online], ["b", local]]), theme: "light", pricingActive: true, onProgress: () => {},
+        binder: { name: "Prova", rows: 1, cols: 2, color: "#2f4a6d", pocketColor: "#e8625c" }, pages: [{ pageNumber: 1, slots: { 0: "a", 1: "b" } }],
+        libraryById: new Map([["a", online], ["b", local]]), pricingActive: true, onProgress: () => {},
       });
     } finally {
       globalThis.Image = realImage;
