@@ -144,6 +144,12 @@ export default function SearchModal({
         {error && <div className="glass-error">{error}</div>}
         {notice && <div className="search-notice" role="status">{notice}</div>}
         <div className="search-attribution">{t("search.attribution", { source: current.source })}</div>
+        {/* PokéWallet's terms ask for a visible, linked credit wherever its data is shown. */}
+        {results.some((card) => card.source === "pokewallet") && (
+          <div className="search-attribution">
+            {t("search.dataBy")} <a href="https://pokewallet.io" target="_blank" rel="noopener noreferrer">PokéWallet</a>
+          </div>
+        )}
 
         <div className="search-results-container">
           {loading && results.length === 0 ? (

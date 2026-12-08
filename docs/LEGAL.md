@@ -11,6 +11,7 @@ Grideko è un progetto indipendente. Non è affiliato, sponsorizzato o approvato
 | TCGdex | ricerca e prezzi Pokémon | dati CC BY-SA 4.0 (attribuzione); immagini © dei titolari |
 | Scryfall | ricerca e prezzi Magic | User-Agent e Accept obbligatori, al massimo circa 10 richieste/s; vietato mettere i dati dietro paywall; immagini © Wizards of the Coast |
 | PokeAPI (`pokemon_species_names.csv`) | nomi dei Pokémon in giapponese e cinese, per tradurre la ricerca; scaricati una volta e tenuti in locale | dati BSD 3-Clause; nomi © dei titolari |
+| PokéWallet (tramite il relay) | seconda fonte Pokémon quando TCGdex non ha immagini (ADR 0010) | chiave solo nel relay, mai condivisa; attribuzione visibile "Data by PokéWallet" con link a pokewallet.io; 1.000 richieste/giorno sul piano gratuito; immagini © dei titolari |
 | YGOPRODeck | ricerca e prezzi Yu-Gi-Oh! | al massimo 20 richieste/s; le immagini vanno salvate in locale, niente hotlink ripetuti |
 
 L'attribuzione compare nella finestra di ricerca e in "Informazioni".
@@ -20,7 +21,7 @@ L'attribuzione compare nella finestra di ricerca e in "Informazioni".
 - Niente immagini di carte, loghi o font di terzi nel repository o nei pacchetti.
 - Le immagini scaricate restano sul computer dell'utente, per uso personale.
 - Eccezione: gli screenshot e la GIF del README mostrano alcune carte vere trovate con la ricerca in app, solo a scopo illustrativo e con il disclaimer di non affiliazione. Sono allegati GitHub (user-attachments), non file del repository. Se un titolare dei diritti lo chiede, vanno sostituiti con la demo a carte inventate (`scripts/demo-data.mjs` senza `--real`).
-- Nessuna telemetria: la rete si usa solo per ricerca e prezzi richiesti dall'utente e per il feedback, inviato solo quando il tester preme Invia. Il feedback contiene solo testo, screenshot ricodificati (senza metadati), versione dell'app, sistema operativo, lingua ed email di risposta se scritta; passa da Cloudflare (relay) e Resend (email) ed è letto solo dallo sviluppatore (ADR 0009).
+- Nessuna telemetria: la rete si usa solo per ricerca e prezzi richiesti dall'utente e per il feedback, inviato solo quando il tester preme Invia. Il feedback contiene solo testo, screenshot ricodificati (senza metadati), versione dell'app, sistema operativo, lingua ed email di risposta se scritta; passa da Cloudflare (relay) e Resend (email) ed è letto solo dallo sviluppatore (ADR 0009). Le ricerche Pokémon senza immagini su TCGdex passano dal relay verso PokéWallet: il relay riceve solo il testo cercato, la lingua e l'indirizzo IP (per il limite di richieste).
 
 ## Monetizzazione futura
 - Il codice è MIT: si può vendere supporto, build firmate o funzioni aggiuntive.

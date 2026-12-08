@@ -141,3 +141,87 @@ test("disarms links and addresses in the tester's text", async () => {
   await worker.fetch(report({ text: "link: http://phish.example" }), env());
   assert.match(calls[0].body.text, /link: hxxp\[:\]\/\/phish\[\.\]example$/);
 });
+
+function cardsEnv(overrides = {}) {
+  return { POKEWALLET_API_KEY: "pk_live_test", CARDS_LIMITER: { limit: async () => ({ success: true }) }, ...overrides };
+}
+
+const RESULT = {
+  id: "pk_ab12cd",
+  card_info: { name: "耿鬼", set_name: "Set Z", set_code: "SZ", card_number: "094/100", product_type: "card" },
+  images: { languages: ["en"] },
+};
+
+function mockPokewallet(response) {
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, key: options.headers["X-API-Key"] });
+    return typeof response === "function" ? response(url) : response.clone();
+  };
+  return calls;
+}
+
+test("searches PokéWallet with the secret key and returns app cards with relay pictures", async () => {
+  const sealed = { id: "pk_ffffff", card_info: { name: "Box", product_type: "sealed" }, images: { languages: ["en"] } };
+  const noImage = { id: "abcdef12", card_info: { name: "Gengar", card_number: "5" }, images: { languages: [] } };
+  const calls = mockPokewallet(Response.json({ results: [RESULT, sealed, noImage] }));
+  const response = await worker.fetch(new Request("https://relay.example/cards/pokemon?q=%E8%80%BF%E9%AC%BC&lang=zh-tw"), cardsEnv());
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).data, [
+    {
+      externalId: "pk_ab12cd", name: "耿鬼", number: "094/100", set: "Set Z",
+      imageUrl: "https://relay.example/cards/pokemon/image/pk_ab12cd?size=low",
+      highImageUrl: "https://relay.example/cards/pokemon/image/pk_ab12cd?size=high",
+    },
+    { externalId: "abcdef12", name: "Gengar", number: "5", set: "", imageUrl: null, highImageUrl: null },
+  ]);
+  assert.equal(calls[0].url, "https://api.pokewallet.io/search?q=%E8%80%BF%E9%AC%BC&limit=12&lang=zh-tw");
+  assert.equal(calls[0].key, "pk_live_test");
+
+  // English and Japanese are PokéWallet's default response; Italian pictures are asked in Italian.
+  mockPokewallet(Response.json({ results: [RESULT] }));
+  const italian = await worker.fetch(new Request("https://relay.example/cards/pokemon?q=gengar&lang=it"), cardsEnv());
+  assert.match((await italian.json()).data[0].imageUrl, /size=low&lang=it$/);
+  const english = mockPokewallet(Response.json({ results: [] }));
+  await worker.fetch(new Request("https://relay.example/cards/pokemon?q=gengar&lang=ja"), cardsEnv());
+  assert.equal(english[0].url, "https://api.pokewallet.io/search?q=gengar&limit=12");
+});
+
+test("proxies card pictures without exposing the key", async () => {
+  const calls = mockPokewallet(new Response(JPEG, { headers: { "Content-Type": "image/jpeg" } }));
+  const response = await worker.fetch(new Request("https://relay.example/cards/pokemon/image/pk_ab12cd?size=high&lang=it"), cardsEnv());
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("Content-Type"), "image/jpeg");
+  assert.deepEqual(new Uint8Array(await response.arrayBuffer()), JPEG);
+  assert.equal(calls[0].url, "https://api.pokewallet.io/images/pk_ab12cd?size=high&lang=it");
+
+  mockPokewallet(Response.json({ error: "x" }));
+  assert.equal((await worker.fetch(new Request("https://relay.example/cards/pokemon/image/pk_ab12cd"), cardsEnv())).status, 502);
+});
+
+test("answers 429 when PokéWallet's quota or the relay's own limit is reached", async () => {
+  mockPokewallet(Response.json({ error: "Rate limit exceeded" }, { status: 429 }));
+  assert.equal((await worker.fetch(new Request("https://relay.example/cards/pokemon?q=gengar&lang=en"), cardsEnv())).status, 429);
+  const calls = mockPokewallet(Response.json({ results: [] }));
+  const limited = cardsEnv({ CARDS_LIMITER: { limit: async () => ({ success: false }) } });
+  assert.equal((await worker.fetch(new Request("https://relay.example/cards/pokemon?q=gengar&lang=en"), limited)).status, 429);
+  assert.equal(calls.length, 0);
+});
+
+test("rejects invalid card requests before calling PokéWallet", async () => {
+  const calls = mockPokewallet(Response.json({ results: [] }));
+  const cases = [
+    ["https://relay.example/cards/pokemon?q=&lang=en", 400],
+    [`https://relay.example/cards/pokemon?q=${"x".repeat(101)}&lang=en`, 400],
+    ["https://relay.example/cards/pokemon?q=gengar&lang=ko", 400],
+    ["https://relay.example/cards/pokemon/image/..%2Fsearch", 400],
+    ["https://relay.example/cards/pokemon/image/pk_ab12cd?size=huge", 400],
+    ["https://relay.example/cards/pokemon/image/pk_ab12cd?lang=ja", 400],
+    ["https://relay.example/cards/mtg?q=x", 404],
+  ];
+  for (const [url, status] of cases) assert.equal((await worker.fetch(new Request(url), cardsEnv())).status, status, url);
+  assert.equal((await worker.fetch(new Request("https://relay.example/cards/pokemon?q=x&lang=en", { method: "POST" }), cardsEnv())).status, 405);
+  assert.equal(calls.length, 0);
+  mockPokewallet(Response.json({ results: [] }));
+  assert.equal((await worker.fetch(new Request("https://relay.example/cards/pokemon?q=x&lang=en"), cardsEnv({ POKEWALLET_API_KEY: undefined }))).status, 500);
+});

@@ -382,13 +382,17 @@ export default function App() {
       const payload = await api.searchCards({ game: searchGame, q: query, set, number, lang: searchLanguage });
       setSearchResults(payload.data);
       if (payload.data.length === 0) setSearchError(t("search.noResults"));
+      const notices = [];
       // The backend searched another language because the chosen one had nothing with a picture.
       if (payload.language !== searchLanguage) {
-        setSearchNotice(t("search.otherLanguage", {
+        notices.push(t("search.otherLanguage", {
           requested: t(`lang.${searchLanguage.toUpperCase()}`),
           found: t(`lang.${payload.language.toUpperCase()}`),
         }));
       }
+      // The second card database's shared daily quota is used up.
+      if (payload.busy) notices.push(t("search.busy"));
+      setSearchNotice(notices.join(" "));
     } catch (error) {
       console.error(error);
       setSearchError(error.message);

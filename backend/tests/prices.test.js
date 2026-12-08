@@ -89,3 +89,15 @@ test("rejects requests for non-loopback host names", async () => {
     await context.close();
   }
 });
+
+test("cards found through PokéWallet never reach TCGdex for a price", async () => {
+  const { PROVIDERS } = await import("../src/providers.js");
+  const urls = [];
+  const fetchImpl = async (url) => {
+    urls.push(url);
+    return new Response(JSON.stringify({ pricing: { cardmarket: { trend: 2 } } }), { status: 200 });
+  };
+  const prices = await PROVIDERS.pokemon.prices(fetchImpl, [{ externalId: "pokewallet:pk_ab12cd", language: "ZH-TW" }, { externalId: "base1-4", language: "EN" }]);
+  assert.deepEqual([...prices], [["pokewallet:pk_ab12cd", null], ["base1-4", 2]]);
+  assert.deepEqual(urls, ["https://api.tcgdex.net/v2/en/cards/base1-4"]);
+});

@@ -14,6 +14,7 @@ Grideko includes the following open source software. Each component remains unde
 Card data sources (not bundled; queried at runtime on explicit user action):
 
 - TCGdex: card data under CC BY-SA 4.0, https://tcgdex.dev
+- PokéWallet (Pokémon cards TCGdex has no picture for, through the Grideko relay): Data by PokéWallet, https://pokewallet.io
 - Scryfall: https://scryfall.com/docs/api
 - YGOPRODeck: https://ygoprodeck.com/api-guide/
 

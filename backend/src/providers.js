@@ -100,12 +100,32 @@ function tcgdexLanguage(language) {
   return TCGDEX_CATALOGS.includes(code) ? code : "en";
 }
 
+// The Grideko relay (relay/) holds the API keys of services that need one, so the app carries none.
+export const RELAY_URL = "https://grideko-feedback.grideko-feedback-7k2.workers.dev";
+
+/**
+ * PokéWallet through the relay (ADR 0010): tried in the same language when TCGdex has no card with a picture.
+ * Returns null when its daily quota is used up (429), so the search can go on and tell the user.
+ * Its ids are prefixed: they must never reach TCGdex as TCGdex ids.
+ */
+const pokewallet = {
+  source: "pokewallet",
+  async search(fetchImpl, name, language) {
+    const params = new URLSearchParams({ q: name, lang: language });
+    const payload = await fetchJson(fetchImpl, `${RELAY_URL}/cards/pokemon?${params}`, "PokéWallet search", { emptyStatuses: [429] });
+    if (payload === null) return null;
+    assertUpstream(Array.isArray(payload.data), "PokéWallet returned an invalid card list");
+    return payload.data.map((card) => ({ ...card, externalId: `pokewallet:${card.externalId}` }));
+  },
+};
+
 const tcgdex = {
   game: "pokemon",
   source: "tcgdex",
   priceSource: "Cardmarket via TCGdex",
   languages: ["it", "en", "ja", "zh-tw"],
-  imageHosts: ["assets.tcgdex.net"],
+  imageHosts: ["assets.tcgdex.net", new URL(RELAY_URL).hostname],
+  fallback: pokewallet,
   async sets({ fetchImpl, cache }, language) {
     const sets = await tcgdexSets(fetchImpl, cache, language);
     return [...sets].map(([id, { name }]) => ({ id, name }));
@@ -136,6 +156,8 @@ const tcgdex = {
   async prices(fetchImpl, cards) {
     // TCGdex has no batch endpoint: one request per card, bounded concurrency.
     const entries = await mapLimit(cards, 4, async ({ externalId, language }) => {
+      // Cards found through PokéWallet have no TCGdex entry, and their free tier has no price refresh to spare.
+      if (externalId.startsWith("pokewallet:")) return [externalId, null];
       const url = `https://api.tcgdex.net/v2/${tcgdexLanguage(language)}/cards/${encodeURIComponent(externalId)}`;
       const card = await fetchJson(fetchImpl, url, "TCGdex card", { emptyStatuses: [404] });
       return [externalId, euro(card?.pricing?.cardmarket?.trend)];

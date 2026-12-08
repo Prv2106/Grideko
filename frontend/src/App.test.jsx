@@ -195,11 +195,11 @@ describe("App", () => {
     expect(fetchMock.mock.calls.some(([url]) => url === "/api/library/upload" || url === "/api/folders")).toBe(false);
   });
 
-  it("says when the results come from another language than the one chosen", async () => {
+  it("says when the results come from another language and when the extra database is busy", async () => {
     const fetchMock = vi.fn(async (url) => {
       if (url.startsWith("/api/cards/sets")) return jsonResponse({ data: [] });
       if (url.startsWith("/api/cards/search")) {
-        return jsonResponse({ language: "en", data: [{ id: "tcgdex:cel25-25:en", game: "pokemon", externalId: "cel25-25", name: "Mew", set: "Celebrations", number: "25", language: "EN", imageUrl: null }] });
+        return jsonResponse({ language: "en", busy: true, data: [{ id: "tcgdex:cel25-25:en", game: "pokemon", externalId: "cel25-25", name: "Mew", set: "Celebrations", number: "25", language: "EN", imageUrl: null }] });
       }
       return jsonResponse(structuredClone(state));
     });
@@ -211,7 +211,9 @@ describe("App", () => {
     const dialog = await screen.findByRole("dialog", { name: /Cerca una carta per la tasca/ });
     fireEvent.change(within(dialog).getByLabelText("Nome della carta"), { target: { value: "mew 25" } });
     fireEvent.click(within(dialog).getByTitle("Cerca"));
-    expect((await within(dialog).findByRole("status")).textContent).toBe("Niente con immagine in Italiano: risultati in Inglese.");
+    expect((await within(dialog).findByRole("status")).textContent).toBe(
+      "Niente con immagine in Italiano: risultati in Inglese. Il database aggiuntivo per le carte senza immagine ha ricevuto troppe richieste oggi: riprova più tardi o domani."
+    );
     expect(fetchMock.mock.calls.some(([url]) => url.includes("lang=it"))).toBe(true);
   });
 

@@ -26,7 +26,7 @@ The interface is available in English and Italian; switch it in **Settings → L
 
 <!-- MEDIA: workspace.png -->
 
-**Online search.** Find cards by name, expansion or number through TCGdex (Pokémon), Scryfall (Magic) and YGOPRODeck (Yu-Gi-Oh!). Images are downloaded once and kept on your computer.
+**Online search.** Find cards by name, expansion or number through TCGdex (Pokémon, with PokéWallet for cards TCGdex has no picture for), Scryfall (Magic) and YGOPRODeck (Yu-Gi-Oh!). Images are downloaded once and kept on your computer.
 
 <!-- MEDIA: search.png -->
 

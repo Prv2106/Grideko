@@ -84,6 +84,15 @@ describe("SearchModal", () => {
     expect(props.onAdd).toHaveBeenCalledWith(noPicture);
   });
 
+  it("credits PokéWallet with a link only when its cards are shown", () => {
+    setup();
+    expect(screen.queryByRole("link", { name: "PokéWallet" })).toBeNull();
+    document.body.innerHTML = "";
+    setup({ results: [{ ...card, id: "pokewallet:pokewallet:pk_ab12cd:zh-tw", externalId: "pokewallet:pk_ab12cd", source: "pokewallet" }] });
+    expect(screen.getByRole("link", { name: "PokéWallet" }).getAttribute("href")).toBe("https://pokewallet.io");
+    expect(screen.getByText(/Dati di/)).toBeTruthy();
+  });
+
   it("shows loading and error states", () => {
     setup({ results: [], loading: true, error: "Errore di rete" });
     expect(screen.getByText("Errore di rete")).toBeTruthy();

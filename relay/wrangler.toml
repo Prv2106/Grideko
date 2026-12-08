@@ -18,3 +18,13 @@ namespace_id = "1001"
   [ratelimits.simple]
   limit = 5
   period = 60
+
+# Card search (PokéWallet, ADR 0010): one search shows up to 12 pictures, so 60 requests a minute from one
+# address is about four searches. PokéWallet's own daily quota is the real limit; the app explains it.
+[[ratelimits]]
+name = "CARDS_LIMITER"
+namespace_id = "1002"
+
+  [ratelimits.simple]
+  limit = 60
+  period = 60

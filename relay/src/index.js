@@ -1,9 +1,12 @@
 /**
- * Grideko feedback relay (Cloudflare Worker).
+ * Grideko relay (Cloudflare Worker).
  *
- * The desktop app posts a tester's report here; the relay checks it, zips the screenshots and emails it to
- * FEEDBACK_TO through Resend. The destination address and the API key exist only as Worker secrets, so the
- * app never carries them. Every limit below is enforced here, whatever the client claims.
+ * POST /feedback: the desktop app posts a tester's report here; the relay checks it, zips the screenshots and
+ * emails it to FEEDBACK_TO through Resend.
+ * GET /cards/pokemon and /cards/pokemon/image/:id: Pokémon card search through PokéWallet, used by the app when
+ * TCGdex has no picture for a card (ADR 0010).
+ * Addresses and API keys exist only as Worker secrets, so the app never carries them. Every limit below is
+ * enforced here, whatever the client claims.
  */
 
 export const LIMITS = Object.freeze({
@@ -172,13 +175,86 @@ function base64(bytes) {
   return btoa(binary);
 }
 
-async function handle(request, env) {
-  const url = new URL(request.url);
-  check(url.pathname === "/feedback", 404, "Not found");
-  check(request.method === "POST", 405, "Use POST");
-  for (const name of ["RESEND_API_KEY", "FEEDBACK_TO", "FEEDBACK_FROM", "FEEDBACK_LIMITER"]) {
+function requireEnv(env, names) {
+  for (const name of names) {
     if (!env[name]) throw new Error(`Relay misconfigured: ${name} is not set`);
   }
+}
+
+const POKEWALLET = "https://api.pokewallet.io";
+// The app's Pokémon search languages; PokéWallet serves English and Japanese as its default response.
+const CARD_LANGUAGES = new Set(["it", "en", "ja", "zh-tw"]);
+const DEFAULT_LANGUAGES = new Set(["en", "ja"]);
+// Localized pictures exist only for these; any other language gets the default picture.
+const IMAGE_LANGUAGES = new Set(["it", "fr", "de", "es", "pt"]);
+const CARD_ID = /^(?:pk_)?[0-9a-f]{6,64}$/i;
+const CARD_RESULTS = 12;
+
+const busy = () => new RelayError(429, "Card service is busy, try again later");
+
+/** PokéWallet search results as the app's provider cards; pictures point back at this relay. */
+export function toCards(payload, origin, language) {
+  check(Array.isArray(payload?.results), 502, "Card service returned an invalid list");
+  const lang = IMAGE_LANGUAGES.has(language) ? `&lang=${language}` : "";
+  return payload.results
+    .filter((result) => result.card_info?.product_type !== "sealed" && CARD_ID.test(result.id))
+    .map(({ id, card_info: info, images }) => {
+      const hasImage = images?.languages?.length > 0;
+      return {
+        externalId: id,
+        name: String(info.name),
+        number: String(info.card_number ?? ""),
+        set: String(info.set_name ?? info.set_code ?? ""),
+        imageUrl: hasImage ? `${origin}/cards/pokemon/image/${id}?size=low${lang}` : null,
+        highImageUrl: hasImage ? `${origin}/cards/pokemon/image/${id}?size=high${lang}` : null,
+      };
+    });
+}
+
+async function pokewallet(env, path) {
+  const response = await fetch(`${POKEWALLET}${path}`, { headers: { "X-API-Key": env.POKEWALLET_API_KEY } });
+  if (response.status === 429) throw busy();
+  if (!response.ok) throw new RelayError(502, `Card service answered ${response.status}`);
+  return response;
+}
+
+async function handleCards(request, env, url) {
+  check(request.method === "GET", 405, "Use GET");
+  requireEnv(env, ["POKEWALLET_API_KEY", "CARDS_LIMITER"]);
+  const { success } = await env.CARDS_LIMITER.limit({ key: request.headers.get("CF-Connecting-IP") ?? "unknown" });
+  if (!success) throw busy();
+
+  const image = /^\/cards\/pokemon\/image\/([^/]+)$/.exec(url.pathname);
+  if (image) {
+    check(CARD_ID.test(image[1]), 400, "Invalid card id");
+    const size = url.searchParams.get("size") ?? "low";
+    check(size === "low" || size === "high", 400, "size must be low or high");
+    const lang = url.searchParams.get("lang");
+    check(lang === null || IMAGE_LANGUAGES.has(lang), 400, "Invalid lang");
+    const response = await pokewallet(env, `/images/${image[1]}?size=${size}${lang ? `&lang=${lang}` : ""}`);
+    const type = response.headers.get("Content-Type") ?? "";
+    check(type.startsWith("image/"), 502, "Card service returned no image");
+    // Pictures never change: the app's browser cache keeps them, so a search shown twice costs nothing.
+    return new Response(response.body, { headers: { "Content-Type": type, "Cache-Control": "public, max-age=31536000, immutable" } });
+  }
+
+  check(url.pathname === "/cards/pokemon", 404, "Not found");
+  const q = (url.searchParams.get("q") ?? "").trim();
+  check(q.length > 0 && q.length <= 100, 400, "q must be 1-100 characters");
+  const lang = url.searchParams.get("lang") ?? "";
+  check(CARD_LANGUAGES.has(lang), 400, "Invalid lang");
+  const params = new URLSearchParams({ q, limit: String(CARD_RESULTS) });
+  if (!DEFAULT_LANGUAGES.has(lang)) params.set("lang", lang);
+  const payload = await (await pokewallet(env, `/search?${params}`)).json();
+  return json({ data: toCards(payload, url.origin, lang) }, 200);
+}
+
+async function handle(request, env) {
+  const url = new URL(request.url);
+  if (url.pathname.startsWith("/cards/")) return handleCards(request, env, url);
+  check(url.pathname === "/feedback", 404, "Not found");
+  check(request.method === "POST", 405, "Use POST");
+  requireEnv(env, ["RESEND_API_KEY", "FEEDBACK_TO", "FEEDBACK_FROM", "FEEDBACK_LIMITER"]);
   const { success } = await env.FEEDBACK_LIMITER.limit({ key: request.headers.get("CF-Connecting-IP") ?? "unknown" });
   check(success, 429, "Too many reports, try again in a minute");
 

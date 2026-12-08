@@ -231,33 +231,50 @@ export function createSearchService({ config, fetchImpl = fetch }) {
     const cached = readSearchCache(cacheKey);
     if (cached) return res.json(cached);
 
-    async function searchIn(lang) {
+    // `fallback` searches the provider's second source (PokéWallet for Pokémon); null when it is busy.
+    async function searchIn(lang, fallback = false) {
       // Pokémon names are localized per market, so the name is translated first.
       const name = game === "pokemon" && parsed.name ? await translateSearchQuery(parsed.name, lang) : parsed.name;
-      const cards = await provider.search({ fetchImpl, cache: providerCache }, { name, setId, number: number && normalizeNumber(number) }, lang);
+      const source = fallback ? provider.fallback : provider;
+      const cards = fallback
+        ? await provider.fallback.search(fetchImpl, name, lang)
+        : await provider.search({ fetchImpl, cache: providerCache }, { name, setId, number: number && normalizeNumber(number) }, lang);
+      if (cards === null) return null;
       // Providers match single words ("sol ring" finds "Searing Soloist"): the closest names go first,
       // and among equal names the cards with a picture.
       const rank = (card) => (name ? nameRank(card.name, name) * 2 : 0) + (card.imageUrl ? 0 : 1);
       const ranked = cards.toSorted((a, b) => rank(a) - rank(b));
       return ranked.filter((card) => !number || matchesNumber(card.number, number, card.setTotal)).map(({ setTotal, ...card }) => ({
         ...card,
-        id: `${provider.source}:${card.externalId}:${lang}`,
+        id: `${source.source}:${card.externalId}:${lang}`,
         game,
-        source: provider.source,
+        source: source.source,
         language: lang.toUpperCase(),
         cardUrl: null,
       }));
     }
 
-    // When the chosen language finds nothing with a picture, the provider's other languages are tried in
-    // order; the first with a picture wins, else the first with any card. The UI names the language used.
-    // Cards without a picture stay in the results: they are added with a placeholder (library add-online).
+    const hasImage = (data) => data.some((card) => card.imageUrl);
+    // A better result replaces the current one: one with a picture, or any card when there is none yet.
+    const better = (data, current) => hasImage(data) || (current.length === 0 && data.length > 0);
     let payload = { data: await searchIn(language), language };
-    for (const other of provider.languages.filter((code) => code !== language)) {
-      if (payload.data.some((card) => card.imageUrl)) break;
-      const data = await searchIn(other);
-      if (data.some((card) => card.imageUrl) || (payload.data.length === 0 && data.length > 0)) payload = { data, language: other };
+    // Nothing with a picture: the second source is tried in the same language first (name searches only).
+    // Its free quota is shared by every user; when it is used up the UI says so and the search goes on.
+    let busy = false;
+    if (provider.fallback && parsed.name && !hasImage(payload.data)) {
+      const data = await searchIn(language, true);
+      if (data === null) busy = true;
+      else if (better(data, payload.data)) payload = { data, language };
     }
+    // Then the provider's other languages, in order; the first with a picture wins, else the first with any
+    // card. The UI names the language used. Cards without a picture stay in the results: they are added with
+    // a placeholder (library add-online).
+    for (const other of provider.languages.filter((code) => code !== language)) {
+      if (hasImage(payload.data)) break;
+      const data = await searchIn(other);
+      if (better(data, payload.data)) payload = { data, language: other };
+    }
+    if (busy) payload.busy = true;
     writeSearchCache(cacheKey, payload);
     res.json(payload);
   }));

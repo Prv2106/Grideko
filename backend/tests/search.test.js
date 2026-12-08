@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createTestContext } from "./helpers.js";
 import { nameRank, parsePokemonNames, parseQuery } from "../src/services/search.js";
-import { matchesNumber, normalizeNumber, spacer } from "../src/providers.js";
+import { RELAY_URL, matchesNumber, normalizeNumber, spacer } from "../src/providers.js";
 
 function jsonResponse(payload, status = 200) {
   return new Response(JSON.stringify(payload), { status, headers: { "Content-Type": "application/json" } });
@@ -61,10 +61,12 @@ test("searches TCGdex, maps set metadata and keeps cards without images", () => 
 ));
 
 // TCGdex stub whose catalog differs per language: { it: [...cards], en: [...] }; others are empty.
-function languageFetch(catalogs, urls = []) {
+// `relay` answers the PokéWallet fallback (a Response, or nothing found by default).
+function languageFetch(catalogs, urls = [], relay = () => jsonResponse({ data: [] })) {
   return async (url) => {
     urls.push(url);
     if (url.includes("pokemon_species_names.csv")) return jsonResponse([]);
+    if (url.startsWith(RELAY_URL)) return relay(url);
     if (url.endsWith("/sets")) return jsonResponse([{ id: "cel25", name: "Celebrations" }]);
     const language = url.match(/v2\/([a-z-]+)\/cards/)[1];
     return jsonResponse(catalogs[language] ?? []);
@@ -80,6 +82,67 @@ test("falls back to another language when the chosen one has no picture, and say
     assert.equal(result.body.data[0].language, "JA");
     assert.equal(result.body.data[0].imageUrl, "https://assets.tcgdex.net/ja/s/cel25/25/low.png");
     assert.equal(urls.filter((url) => url.includes("/cards?")).length, 3, "stops at the first language with a picture");
+  });
+});
+
+const walletGengar = (imageUrl) => ({
+  externalId: "pk_ab12cd", name: "耿鬼", number: "094", set: "Set Z", imageUrl, highImageUrl: imageUrl && imageUrl.replace("low", "high"),
+});
+
+test("tries PokéWallet in the same language before other languages when TCGdex has no picture", async () => {
+  const urls = [];
+  const picture = `${RELAY_URL}/cards/pokemon/image/pk_ab12cd?size=low`;
+  const relay = () => jsonResponse({ data: [walletGengar(picture)] });
+  await withContext(languageFetch({ "zh-tw": [mew()], en: [mew("https://assets.tcgdex.net/en/x/25")] }, urls, relay), async (context) => {
+    const result = await context.request("/api/cards/search?game=pokemon&q=gengar&lang=zh-tw");
+    assert.equal(result.status, 200);
+    assert.equal(result.body.language, "zh-tw");
+    assert.equal(result.body.busy, undefined);
+    assert.deepEqual(result.body.data.map(({ id, externalId, source, language, imageUrl }) => ({ id, externalId, source, language, imageUrl })), [{
+      id: "pokewallet:pokewallet:pk_ab12cd:zh-tw", externalId: "pokewallet:pk_ab12cd", source: "pokewallet", language: "ZH-TW", imageUrl: picture,
+    }]);
+    const relayUrl = new URL(urls.find((url) => url.startsWith(RELAY_URL)));
+    assert.equal(relayUrl.pathname, "/cards/pokemon");
+    assert.equal(relayUrl.searchParams.get("lang"), "zh-tw");
+    assert.equal(urls.filter((url) => url.includes("/cards?")).length, 1, "other languages are not needed");
+  });
+});
+
+test("does not call PokéWallet when TCGdex has a picture or when searching a set alone", async () => {
+  const urls = [];
+  await withContext(languageFetch({ it: [mew("https://assets.tcgdex.net/it/swsh/cel25/25")] }, urls), async (context) => {
+    await context.request("/api/cards/search?game=pokemon&q=mew&lang=it");
+  });
+  await withContext(languageFetch({}, urls), async (context) => {
+    await context.request("/api/cards/search?game=pokemon&set=cel25&lang=it");
+  });
+  assert.equal(urls.some((url) => url.startsWith(RELAY_URL)), false);
+});
+
+test("PokéWallet without a picture loses to another language with one", async () => {
+  await withContext(languageFetch({ en: [mew("https://assets.tcgdex.net/en/x/25")] }, [], () => jsonResponse({ data: [walletGengar(null)] })), async (context) => {
+    const result = await context.request("/api/cards/search?game=pokemon&q=mew&lang=it");
+    assert.equal(result.body.language, "en");
+    assert.equal(result.body.data[0].source, "tcgdex");
+  });
+});
+
+test("a used-up PokéWallet quota flags the answer as busy and the search goes on", async () => {
+  const relay = () => jsonResponse({ error: "Card service is busy, try again later" }, 429);
+  await withContext(languageFetch({ en: [mew("https://assets.tcgdex.net/en/x/25")] }, [], relay), async (context) => {
+    const result = await context.request("/api/cards/search?game=pokemon&q=mew&lang=ja");
+    assert.equal(result.status, 200);
+    assert.equal(result.body.busy, true);
+    assert.equal(result.body.language, "en");
+  });
+});
+
+test("a broken relay fails the search loudly", async () => {
+  await withContext(languageFetch({}, [], () => jsonResponse({ error: "Internal error" }, 500)), async (context) => {
+    assert.equal((await context.request("/api/cards/search?game=pokemon&q=mew&lang=it")).status, 502);
+  });
+  await withContext(languageFetch({}, [], () => jsonResponse({ cards: [] })), async (context) => {
+    assert.equal((await context.request("/api/cards/search?game=pokemon&q=mew&lang=it")).status, 502);
   });
 });
 

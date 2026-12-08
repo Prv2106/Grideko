@@ -82,7 +82,28 @@ curl -F "text=Prova dal terminale" -F "os=macOS" -F "language=it" -F "images=@pr
 
 Deve rispondere `{"id":"…"}` e dopo pochi secondi ti arriva l'email (la prima volta controlla anche lo spam).
 
-### 5. Collegare l'app
+### 5. Ricerca carte Pokémon (PokéWallet)
+
+L'app chiede a PokéWallet le carte Pokémon che TCGdex ha senza immagine. La chiave resta qui, come segreto.
+
+1. Vai su <https://www.pokewallet.io> e crea un account (piano gratuito: 1.000 richieste al giorno).
+2. Nel pannello crea una chiave API (inizia con `pk_live_`). Non condividerla e non metterla nel codice.
+3. Dal terminale, nella cartella `relay`:
+
+```bash
+npx wrangler secret put POKEWALLET_API_KEY
+```
+
+4. Incolla la chiave, premi Invio, poi pubblica di nuovo:
+
+```bash
+npx wrangler deploy
+```
+
+Prova: `https://grideko-feedback.<tuo-nome>.workers.dev/cards/pokemon?q=gengar&lang=ja` deve rispondere `{"data":[…]}`.
+Quando la quota del giorno finisce risponde 429 e l'app avvisa l'utente di riprovare più tardi.
+
+### 6. Collegare l'app
 
 Passa a chi sviluppa l'app solo l'indirizzo del relay, mai la chiave.
 
