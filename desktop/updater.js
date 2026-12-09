@@ -4,7 +4,8 @@ import path from "node:path";
 
 /** The .app bundle around the running executable (…/Grideko.app/Contents/MacOS/Grideko). */
 export function bundlePath(exePath) {
-  const bundle = path.resolve(exePath, "..", "..", "..");
+  // macOS-only paths: posix, so the logic is testable on any OS.
+  const bundle = path.posix.resolve(exePath, "..", "..", "..");
   if (!bundle.endsWith(".app")) throw new Error(`Not inside an app bundle: ${exePath}`);
   return bundle;
 }
@@ -16,7 +17,7 @@ export function bundlePath(exePath) {
 export function canReplace(bundle, access = fs.accessSync) {
   if (bundle.startsWith("/Volumes/") || bundle.includes("/AppTranslocation/")) return false;
   try {
-    access(path.dirname(bundle), fs.constants.W_OK);
+    access(path.posix.dirname(bundle), fs.constants.W_OK);
     return true;
   } catch {
     return false;

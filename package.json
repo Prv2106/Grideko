@@ -2,7 +2,7 @@
   "name": "grideko",
   "productName": "Grideko",
   "private": true,
-  "version": "3.1.0",
+  "version": "3.1.1",
   "description": "Local-first desktop designer for trading card binders",
   "author": "Alberto Provenzano",
   "license": "MIT",
