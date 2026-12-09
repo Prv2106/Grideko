@@ -47,7 +47,48 @@ afterEach(() => {
 
 describe("App", () => {
   // These tests exercise the binder view; the shelf has its own tests below.
-  beforeEach(() => localStorage.setItem("grideko.shelfOnStart", "false"));
+  beforeEach(() => {
+    localStorage.setItem("grideko.shelfOnStart", "false");
+    localStorage.setItem("grideko.updateNotice", "false"); localStorage.setItem("grideko.updateCheck", "false");
+  });
+
+  it("shows the update notice at launch, then offers a newer version from GitHub", async () => {
+    localStorage.setItem("grideko.updateNotice", "true");
+    localStorage.setItem("grideko.updateCheck", "true");
+    const url = "https://github.com/Prv2106/Grideko/releases/tag/v99.0.0";
+    vi.stubGlobal("fetch", vi.fn(async (endpoint) =>
+      jsonResponse(endpoint === "/api/updates" ? { current: "3.0.1", latest: "99.0.0", newer: true, url } : state)));
+    const open = vi.fn();
+    vi.stubGlobal("open", open);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Non ricordarmelo più" }));
+    const notice = screen.getByRole("dialog", { name: "Controllo aggiornamenti" });
+    fireEvent.click(within(notice).getByRole("button", { name: "Chiudi" }));
+    expect(localStorage.getItem("grideko.updateNotice")).toBe("false");
+    await screen.findByText("È disponibile Grideko 99.0.0.");
+    fireEvent.click(screen.getByRole("button", { name: "Scarica" }));
+    expect(open).toHaveBeenCalledWith(url);
+  });
+
+  it("a Mac copy that can replace itself offers 'Restart to update'", async () => {
+    localStorage.setItem("grideko.updateCheck", "true");
+    const fetchMock = vi.fn(async (endpoint) => jsonResponse(endpoint === "/api/updates"
+      ? { current: "3.0.1", latest: "99.0.0", newer: true, url: "https://github.com/x", installable: true }
+      : endpoint === "/api/updates/install" ? { ok: true } : state));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Riavvia per aggiornare" }));
+    await screen.findByText("Scarico l'aggiornamento… Grideko si riavvierà da solo.");
+    expect(fetchMock.mock.calls.find(([endpoint]) => endpoint === "/api/updates/install")[1].method).toBe("POST");
+  });
+
+  it("never asks GitHub when the update check is off", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(state));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    await screen.findAllByText("Test Binder");
+    expect(fetchMock.mock.calls.map(([endpoint]) => endpoint)).not.toContain("/api/updates");
+  });
 
   it("marks the app no-motion when the Animations setting is off", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(state)));
@@ -237,6 +278,7 @@ describe("App", () => {
 
   it("starts on the shelf by default and opens a binder from it", async () => {
     localStorage.clear();
+    localStorage.setItem("grideko.updateNotice", "false"); localStorage.setItem("grideko.updateCheck", "false");
     localStorage.setItem("grideko.animations", "false");
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(structuredClone(state))));
     const { container } = render(<App />);
@@ -256,6 +298,7 @@ describe("App", () => {
 
   it("explains a duplicate shelf name in the interface language", async () => {
     localStorage.clear();
+    localStorage.setItem("grideko.updateNotice", "false"); localStorage.setItem("grideko.updateCheck", "false");
     localStorage.setItem("grideko.animations", "false");
     vi.stubGlobal("fetch", vi.fn(async (url, options = {}) => (
       url === "/api/shelves" && options.method === "POST"
@@ -287,6 +330,7 @@ describe("App", () => {
 
   it("opens the feedback window from the shelf and from Settings, and keeps pasted images out of the library", async () => {
     localStorage.clear();
+    localStorage.setItem("grideko.updateNotice", "false"); localStorage.setItem("grideko.updateCheck", "false");
     localStorage.setItem("grideko.animations", "false");
     const fetchMock = vi.fn(async () => jsonResponse(structuredClone(state)));
     vi.stubGlobal("fetch", fetchMock);

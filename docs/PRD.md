@@ -23,7 +23,7 @@ Collezionisti che vogliono pianificare la disposizione delle carte nelle tasche 
 - **NFR-2 Sicurezza:** il server ascolta solo su `127.0.0.1` con porta casuale e rifiuta gli Host non loopback. La CSP è restrittiva. Il renderer è sandboxed. I download sono limitati agli host immagine dei provider e i redirect vengono rifiutati.
 - **NFR-6 Prestazioni:** griglie e tasche usano miniature da 400 px generate localmente (originali fino a 12 MB). La ricerca nella libreria non ridisegna l'intera app. Lo sfondo anima solo `transform` e rispetta "Riduci movimento". Sfogliata e apertura dallo scaffale animano solo `transform`/`opacity`, e l'apertura mostra la vera prima pagina del raccoglitore; i faretti dello scaffale girano solo con le animazioni attive; la sfogliata parte dopo aver decodificato le miniature della pagina nuova.
 - **NFR-3 Robustezza:** i dati corrotti falliscono in modo esplicito, senza riparazioni silenziose. Le scritture sono atomiche.
-- **NFR-4 Distribuzione:** DMG per macOS (arm64 e x64) e installer NSIS più versione portable per Windows. Le build sono gratuite, senza firma a pagamento.
+- **NFR-4 Distribuzione:** DMG per macOS (arm64 e x64) e installer NSIS più versione portable per Windows. Le build sono gratuite, senza firma a pagamento. Su macOS l'installazione si fa con un solo comando (`scripts/install-mac.sh`, ADR 0012). L'app avvisa delle nuove versioni (controllo su GitHub Releases, disattivabile); su macOS le installa con "Riavvia per aggiornare" (ADR 0013).
 - **NFR-5 Legale e IP:** niente scraping, niente asset di terzi, niente immagini di carte nel repository, User-Agent onesto. Il disclaimer di non affiliazione è visibile in app e nel README. Dettagli in `docs/LEGAL.md`.
 
 ## Fuori ambito (v3)
@@ -34,4 +34,4 @@ Account, sincronizzazione cloud, marketplace, acquisti in-app e scraping di siti
 - Generazione PDF in un worker; tasche focalizzabili da tastiera e focus trap nelle modali.
 - Firma e notarizzazione macOS quando ci sarà un account Apple Developer.
 - Altri giochi tramite nuovi provider con API pubblica.
-- Aggiornamento automatico dell'app (electron-updater) con le release GitHub.
+- Installazione in-app degli aggiornamenti su Windows (oggi l'app avvisa e apre la pagina della release; su macOS c'è "Riavvia per aggiornare", ADR 0013).

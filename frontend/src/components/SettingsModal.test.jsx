@@ -30,6 +30,13 @@ describe("SettingsModal", () => {
     expect(handlers.onAnimationsChange).toHaveBeenCalledWith(false);
   });
 
+  it("turns the update check on and off", () => {
+    const onUpdateCheckChange = vi.fn();
+    setup({ updateCheck: true, onUpdateCheckChange });
+    fireEvent.click(screen.getByRole("switch", { name: "Controlla aggiornamenti" }));
+    expect(onUpdateCheckChange).toHaveBeenCalledWith(false);
+  });
+
   it("exports and imports backups", () => {
     const handlers = setup();
     fireEvent.click(screen.getByRole("button", { name: /Esporta/ }));

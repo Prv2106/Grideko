@@ -36,3 +36,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      # The one-command macOS installer downloads releases/latest/download/Grideko-<arch>.dmg.
+      - if: runner.os == 'macOS'
+        run: gh release upload "$GITHUB_REF_NAME" scripts/install-mac.sh --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -4,6 +4,7 @@ import path from "node:path";
 import { createConfig, defaultDataDir } from "../backend/src/config.js";
 import { startServer } from "../backend/src/start.js";
 import { isAppUrl, isHttpUrl } from "./navigation.js";
+import { createMacUpdater } from "./updater.js";
 
 const dataDir = defaultDataDir();
 // Chromium profile files stay in their own subfolder, apart from the collection.
@@ -44,7 +45,11 @@ async function createWindow() {
     callback({ responseHeaders: { ...details.responseHeaders, "Content-Security-Policy": [CONTENT_SECURITY_POLICY] } });
   });
   // Port 0: the OS picks a free loopback port, so a busy 3001 never blocks startup.
-  const { url } = await startServer(createConfig({ dataDir, port: 0, thumbnailer, imageShrinker }));
+  // Self-update only for a packaged Mac app in a writable place; elsewhere the UI links the release page.
+  const updater = app.isPackaged && process.platform === "darwin"
+    ? createMacUpdater({ exePath: app.getPath("exe"), quit: () => app.quit() })
+    : null;
+  const { url } = await startServer(createConfig({ dataDir, port: 0, thumbnailer, imageShrinker, updater }));
 
   const window = new BrowserWindow({
     width: 1440,

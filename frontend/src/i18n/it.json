@@ -356,5 +356,17 @@
   "pocket.photoHintLocal": "Incolla una foto o caricala: prende il posto dell'immagine.",
   "binders.copyName": "{name} (copia)",
   "err.folderExists": "Esiste già una cartella con questo nome.",
-  "err.shelfExists": "Esiste già un ripiano con questo nome."
+  "err.shelfExists": "Esiste già un ripiano con questo nome.",
+  "update.noticeTitle": "Controllo aggiornamenti",
+  "update.noticeText": "A ogni avvio Grideko chiede a GitHub se è uscita una nuova versione. A GitHub arriva solo la richiesta (con il tuo indirizzo IP, come per ogni connessione): nessun dato su di te o sulla tua collezione. Puoi disattivarlo nelle Impostazioni.",
+  "update.dontRemind": "Non ricordarmelo più",
+  "update.available": "È disponibile Grideko {version}.",
+  "update.download": "Scarica",
+  "settings.updates": "Aggiornamenti",
+  "settings.updatesHint": "All'avvio chiede a GitHub se ci sono nuove versioni. Della tua collezione non viene inviato nulla.",
+  "settings.updateCheck": "Controlla aggiornamenti",
+  "about.updates": "Se attivo nelle Impostazioni, all'avvio l'app chiede a GitHub Releases se esiste una nuova versione.",
+  "update.restart": "Riavvia per aggiornare",
+  "update.installing": "Scarico l'aggiornamento… Grideko si riavvierà da solo.",
+  "update.failed": "L'aggiornamento non è stato installato: {error}"
 }

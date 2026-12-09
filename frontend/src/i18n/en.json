@@ -356,5 +356,17 @@
   "pocket.photoHintLocal": "Paste or upload a photo: it replaces the picture.",
   "binders.copyName": "{name} (copy)",
   "err.folderExists": "A folder with this name already exists.",
-  "err.shelfExists": "A shelf with this name already exists."
+  "err.shelfExists": "A shelf with this name already exists.",
+  "update.noticeTitle": "Update check",
+  "update.noticeText": "At every launch Grideko asks GitHub whether a new version is out. Only the request reaches GitHub (with your IP address, like any connection): no data about you or your collection. You can turn it off in Settings.",
+  "update.dontRemind": "Don't remind me again",
+  "update.available": "Grideko {version} is available.",
+  "update.download": "Download",
+  "settings.updates": "Updates",
+  "settings.updatesHint": "Asks GitHub for new versions at launch. Nothing about your collection is sent.",
+  "settings.updateCheck": "Check for updates",
+  "about.updates": "If enabled in Settings, at launch the app asks GitHub Releases whether a new version exists.",
+  "update.restart": "Restart to update",
+  "update.installing": "Downloading the update… Grideko will restart by itself.",
+  "update.failed": "The update did not install: {error}"
 }

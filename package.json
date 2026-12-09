@@ -50,9 +50,16 @@
     ],
     "mac": {
       "category": "public.app-category.productivity",
-      "target": "dmg",
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "artifactName": "${productName}-${arch}-mac.${ext}",
       "identity": "-",
       "hardenedRuntime": false
+    },
+    "dmg": {
+      "artifactName": "${productName}-${arch}.${ext}"
     },
     "win": {
       "target": [

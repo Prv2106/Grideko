@@ -8,6 +8,7 @@ export default function AboutModal({ onClose }) {
         <h3 id="about-title">Grideko</h3>
         <p>{t("about.intro")}</p>
         <p>{t("about.sources")}</p>
+        <p>{t("about.updates")}</p>
         <p className="about-disclaimer">{t("about.disclaimer")}</p>
         <p className="about-disclaimer">{t("about.license")}</p>
         <p className="about-disclaimer">{t("about.credit")}</p>

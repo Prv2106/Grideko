@@ -45,6 +45,11 @@ export function createConfig(overrides = {}) {
     appVersion: JSON.parse(fs.readFileSync(path.join(backendRoot, "..", "package.json"), "utf8")).version,
     // The feedback relay (relay/): the only place that knows the developer's address.
     feedbackUrl: overrides.feedbackUrl ?? "https://grideko-feedback.grideko-feedback-7k2.workers.dev/feedback",
+    // Update check (ADR 0012): latest published release, asked only while the setting is on.
+    releasesUrl: "https://api.github.com/repos/Prv2106/Grideko/releases/latest",
+    arch: overrides.arch ?? process.arch,
+    // Injected by the desktop shell only in a packaged Mac app that can replace itself (ADR 0013).
+    updater: overrides.updater ?? null,
     maxImageBytes: 10 * 1024 * 1024,
     maxJsonBytes: 25 * 1024 * 1024,
     maxBackupBytes: 300 * 1024 * 1024,

@@ -5,6 +5,7 @@ import CreateModal from "./components/CreateModal.jsx";
 import PocketModal from "./components/PocketModal.jsx";
 import SearchModal from "./components/modals/SearchModal.jsx";
 import AboutModal from "./components/modals/AboutModal.jsx";
+import UpdateNotice from "./components/UpdateNotice.jsx";
 import EditCardModal from "./components/modals/EditCardModal.jsx";
 import LibrarySidebar from "./components/LibrarySidebar.jsx";
 import LibraryModal from "./components/LibraryModal.jsx";
@@ -51,6 +52,9 @@ export default function App() {
   const [shelfOnStart, setShelfOnStart] = useStoredFlag("grideko.shelfOnStart", true);
   const [animations, setAnimations] = useStoredFlag("grideko.animations", true);
   const [music, setMusic] = useStoredFlag("grideko.music", false);
+  const [updateCheck, setUpdateCheck] = useStoredFlag("grideko.updateCheck", true);
+  const [updateNotice, setUpdateNotice] = useStoredFlag("grideko.updateNotice", true);
+  const [showUpdateNotice, setShowUpdateNotice] = useState(updateNotice);
   const [showShelf, setShowShelf] = useState(shelfOnStart);
   const [pageIdx, setPageIdx] = useState(0);
   const [flipState, setFlipState] = useState({
@@ -203,7 +207,7 @@ export default function App() {
     toastCounterRef.current += 1;
     const id = toastCounterRef.current;
     setToasts((previous) => [...previous, { id, message, type, action }]);
-    if (type === "error") return;
+    if (type === "error" || action?.sticky) return;
     setTimeout(() => {
       setToasts((previous) => previous.filter((toast) => toast.id !== id));
     }, action ? 6000 : 3200);
@@ -211,6 +215,24 @@ export default function App() {
 
   const dismissToast = useCallback((id) => {
     setToasts((prev) => prev.filter((toast) => toast.id !== id));
+  }, []);
+
+  // Update check (ADR 0012): once per launch while the setting is on; offline or GitHub down stays silent.
+  useEffect(() => {
+    if (!updateCheck) return;
+    // A Mac copy that can replace itself installs in place; any other opens the release page.
+    const install = () => {
+      pushToast(t("update.installing"), "info");
+      api.installUpdate().catch((error) => pushToast(t("update.failed", { error: error.message }), "error"));
+    };
+    api.checkUpdates().then(({ newer, latest, url, installable }) => {
+      if (!newer) return;
+      const action = installable
+        ? { label: t("update.restart"), run: install, sticky: true }
+        : { label: t("update.download"), run: () => window.open(url), sticky: true };
+      pushToast(t("update.available", { version: latest }), "info", action);
+    }, (error) => console.warn("Update check failed:", error));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- launch only, not when the setting flips
   }, []);
 
   // Promise-based confirm dialog (replaces native confirm())
@@ -237,7 +259,7 @@ export default function App() {
     showShelf,
     anyModalOpen: Boolean(
       showSearchModal || showLibraryModal || pickTarget || selectedPocket || editingCard || showModal ||
-      showAbout || showExportModal || showImportPreviewModal || showSettings || showFeedback
+      showAbout || showUpdateNotice || showExportModal || showImportPreviewModal || showSettings || showFeedback
     ),
     confirmDialog,
     promptDialog,
@@ -1598,6 +1620,12 @@ export default function App() {
       )}
 
       {showAbout && <AboutModal onClose={() => setShowAbout(false)} />}
+      {showUpdateNotice && (
+        <UpdateNotice
+          onClose={(forget) => { setShowUpdateNotice(false); if (forget) setUpdateNotice(false); }}
+          onOpenSettings={() => setShowSettings(true)}
+        />
+      )}
 
       {showSettings && (
         <SettingsModal
@@ -1610,6 +1638,8 @@ export default function App() {
           onAnimationsChange={setAnimations}
           music={music}
           onMusicChange={setMusic}
+          updateCheck={updateCheck}
+          onUpdateCheckChange={setUpdateCheck}
           onExport={() => { setShowSettings(false); handleExportBackup(); }}
           onImport={(event) => { setShowSettings(false); handleImportBackup(event); }}
           recentlyDeleted={recentlyDeleted}

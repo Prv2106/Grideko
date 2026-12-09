@@ -43,6 +43,8 @@ function jsonOptions(method, payload) {
 
 export const api = {
   getState: () => request("/api/state"),
+  checkUpdates: () => request("/api/updates"),
+  installUpdate: () => request("/api/updates/install", { method: "POST" }),
 
   createBinder: (name, rows, cols, color, pocketColor, shelfId) =>
     request("/api/binders", jsonOptions("POST", { name, rows, cols, color, pocketColor, shelfId })),

@@ -44,58 +44,52 @@ The interface is available in English and Italian; switch it in **Settings → L
 
 ## Install
 
-Download the latest version from [Releases](https://github.com/Prv2106/Grideko/releases).
+Every version is on the [Releases](https://github.com/Prv2106/Grideko/releases) page.
 
 ### macOS
 
-1. Find out which Mac you have. Open **Terminal** (Applications → Utilities) and run:
+Grideko is not notarized by Apple (that needs a paid developer account), so a DMG downloaded with a browser is blocked on first launch. The installer command below avoids that and picks the right build for your Mac (Apple Silicon or Intel) by itself.
+
+1. Open **Terminal**: press `⌘ Space`, type `Terminal`, press Return.
+2. Paste this line and press Return:
 
    ```bash
-   uname -m
+   curl -fsSL https://github.com/Prv2106/Grideko/releases/latest/download/install-mac.sh | bash
    ```
 
-   `arm64` means Apple Silicon (M1 or later): download the `arm64` DMG. `x86_64` means Intel: download the `x64` DMG.
+3. Grideko opens by itself. From now on open it from Launchpad or Applications like any other app.
 
+The command downloads the latest DMG from this repository's Releases, copies `Grideko.app` into `/Applications` (or `~/Applications` if your account is not an administrator) and starts it. It changes nothing else on your system; you can read it in [`scripts/install-mac.sh`](scripts/install-mac.sh). Run the same command again to update.
+
+#### Without the Terminal
+
+1. Download `Grideko-arm64.dmg` (Apple Silicon: M1 or later) or `Grideko-x64.dmg` (Intel). Not sure? Apple menu → **About This Mac**: "Chip Apple M…" means arm64, "Processor Intel" means x64.
 2. Open the DMG and drag **Grideko** into **Applications**.
-
-3. Grideko is not notarized by Apple, so macOS blocks it on first launch. Remove the quarantine flag that macOS put on the downloaded app:
-
-   ```bash
-   xattr -dr com.apple.quarantine /Applications/Grideko.app
-   ```
-
-   This only tells macOS that you trust this app. It changes nothing else on your system.
-
-4. Start the app:
-
-   ```bash
-   open -a Grideko
-   ```
-
-   From now on you can open it from Launchpad or Applications like any other app.
-
-If you prefer not to use the Terminal: try to open the app once, then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. This button appears only for about an hour after the blocked launch; if you don't see it, use the commands above.
+3. Open Grideko. macOS says it cannot verify the app: click **Done** (not "Move to Trash").
+4. Go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**, then confirm with your password. The button appears only for about an hour after the blocked launch.
 
 #### Troubleshooting
 
-- **"Grideko is damaged and can't be opened"**: the quarantine flag is still there. Run the `xattr` command from step 3 again, then `open -a Grideko`.
-- **"command not found" or "No such file"**: check that the app is in `/Applications` and named `Grideko.app`:
+- **"Grideko is open: quit it"**: the installer does not replace a running app. Quit Grideko (`⌘ Q`) and run the command again.
+- **"Grideko is damaged and can't be opened"**: the app was installed from a browser download. Run the installer command above, or remove the quarantine flag yourself:
 
   ```bash
-  ls /Applications | grep Grideko
+  xattr -dr com.apple.quarantine /Applications/Grideko.app
   ```
 
 - **The app does not appear**: Grideko runs one window at a time. If an old window is hidden, quit it from the Dock and open the app again.
 
 ### Windows
 
-1. Download either the `Setup` installer or the `portable` executable.
-2. If SmartScreen says "Windows protected your PC", click **More info → Run anyway**.
-3. If Windows still blocks the file, open **PowerShell** in your Downloads folder and run (adjust the file name to the one you downloaded):
+1. Download `Grideko-Setup-<version>.exe` (installer, recommended) or `Grideko-<version>.exe` (portable, runs without installing).
+2. Grideko is not code-signed yet, so SmartScreen may say "Windows protected your PC". Click **More info**, then **Run anyway**.
+3. In the installer choose the folder and finish. Grideko appears in the Start menu.
 
-   ```powershell
-   Unblock-File ".\Grideko Setup 3.0.1.exe"
-   ```
+If Windows still blocks the file, right-click it → **Properties** → tick **Unblock** → **OK**, then open it again.
+
+### Updates
+
+At launch Grideko asks GitHub whether a newer version is out. If there is one, a notice appears. On macOS click **Restart to update**: Grideko downloads the new version, checks it, replaces itself and opens again. On Windows, or if the Mac app runs straight from the DMG or the Downloads folder, the **Download** button opens the release page instead (on macOS you can also run the installer command again). The check sends nothing about you or your collection, and you can turn it off in **Settings → Updates**.
 
 ### Where your data lives
 

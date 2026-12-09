@@ -13,7 +13,7 @@ function Toggle({ label, checked, onChange }) {
 
 /** Settings dialog: appearance, backup and the recently deleted binders. */
 export default function SettingsModal({
-  onClose, theme, onThemeChange, shelfOnStart, onShelfOnStartChange, animations, onAnimationsChange, music, onMusicChange,
+  onClose, theme, onThemeChange, shelfOnStart, onShelfOnStartChange, animations, onAnimationsChange, music, onMusicChange, updateCheck, onUpdateCheckChange,
   onExport, onImport, recentlyDeleted, onRestore, onPermanentDelete, onFeedback,
 }) {
   const fileRef = useRef(null);
@@ -42,6 +42,12 @@ export default function SettingsModal({
           <Toggle label={t("settings.shelfOnStart")} checked={shelfOnStart} onChange={onShelfOnStartChange} />
           <Toggle label={t("settings.animations")} checked={animations} onChange={onAnimationsChange} />
           <Toggle label={t("settings.music")} checked={music} onChange={onMusicChange} />
+        </section>
+
+        <section className="settings-section">
+          <h3>{t("settings.updates")}</h3>
+          <p className="settings-hint">{t("settings.updatesHint")}</p>
+          <Toggle label={t("settings.updateCheck")} checked={updateCheck} onChange={onUpdateCheckChange} />
         </section>
 
         <section className="settings-section">
