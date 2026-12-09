@@ -1,7 +1,7 @@
 import { HttpError } from "./http.js";
 
 // Public card APIs require an honest, identifiable client (Scryfall rejects generic agents).
-export const USER_AGENT = "Grideko/3.0 (+https://github.com/Prv2106/Grideko)";
+export const USER_AGENT = "Grideko/3.1 (+https://github.com/Prv2106/Grideko)";
 
 /**
  * Fetches JSON from a public card API. Upstream failures become 502 so the UI
