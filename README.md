@@ -4,6 +4,8 @@
 
 <h1 align="center">Grideko</h1>
 
+<p align="center"><b>English</b> · <a href="README.it.md">Italiano</a></p>
+
 <p align="center">Plan your trading card binders page by page, then print or share them as PDF.</p>
 
 Grideko is a free, open source desktop app for macOS and Windows. It works with Pokémon, Magic: The Gathering and Yu-Gi-Oh! cards, or with any card you scan or photograph yourself. Your collection stays on your computer: the app only goes online when you search for a card or refresh prices.
