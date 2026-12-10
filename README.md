@@ -10,7 +10,11 @@ Grideko is a free, open source desktop app for macOS and Windows. It works with 
 
 The interface is available in English and Italian; switch it in **Settings → Language**.
 
-<!-- MEDIA: demo.gif -->
+<p align="center">
+  <img src="docs/media/demo.webp" alt="Grideko demo: the shelf with spotlights, opening a binder, turning pages and editing a pocket" width="800">
+</p>
+
+<sub>The demo uses invented placeholder cards made by <code>scripts/demo-data.mjs</code>.</sub>
 
 ## Features
 
@@ -138,7 +142,7 @@ Interface strings live in `frontend/src/i18n/en.json` and `it.json`. To add a la
 
 ## Legal
 
-Grideko is an independent project. It is not affiliated with, sponsored or endorsed by The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast, Konami or Cardmarket. Card names, images and trademarks belong to their respective owners. The screenshots above show cards found through the in-app search, for illustration only; card images are not part of this repository.
+Grideko is an independent project. It is not affiliated with, sponsored or endorsed by The Pokémon Company, Nintendo, Creatures, GAME FREAK, Wizards of the Coast, Konami or Cardmarket. Card names, images and trademarks belong to their respective owners. The demo above shows invented placeholder cards; no real card images are part of this repository.
 
 Card data from TCGdex is licensed under CC BY-SA 4.0. Grideko does not scrape websites; it uses the public APIs listed above. See [docs/LEGAL.md](docs/LEGAL.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
